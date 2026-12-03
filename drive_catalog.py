@@ -26,6 +26,9 @@ SOFTWARE = {".exe", ".msi", ".msix", ".appimage", ".deb", ".rpm",
             ".dmg", ".pkg", ".apk", ".appx"}
 CATEGORIES = ("All types", "Movies & videos", "TV shows", "Music", "Pictures",
               "Games", "Software", "Disc images", "Other")
+LABEL_PREFIXES = {"General": "HDD", "Movies & videos": "MOV", "TV shows": "TV",
+                  "Music": "MU", "Pictures": "PIC", "Games": "GAME", "Software": "SW",
+                  "Disc images": "DISC", "Mixed": "MIX"}
 TV_FOLDERS = {"tv", "tv shows", "tv series", "television", "series"}
 GAME_FOLDERS = {"games", "video games", "roms", "steamapps", "gog games"}
 SOFTWARE_FOLDERS = {"software", "applications", "apps", "installers"}
@@ -107,6 +110,48 @@ def open_db(path):
     return db
 
 
+def next_label(category, used):
+    prefix = LABEL_PREFIXES[category]
+    used = {label.casefold() for label in used}
+    number = 1
+    while f"{prefix}-{number:03d}".casefold() in used:
+        number += 1
+    return f"{prefix}-{number:03d}"
+
+
+def check_label(db, label, previous=None):
+    if (not label or label.casefold() == "all drives" or db.execute(
+        "SELECT 1 FROM drives WHERE fold(label) = ? AND label IS NOT ?",
+        (label.casefold(), previous),
+    ).fetchone()):
+        raise ValueError("Enter a unique physical label.")
+
+
+def rename_drive(database, previous, label):
+    with closing(open_db(database)) as db, db:
+        db.execute("BEGIN IMMEDIATE")
+        check_label(db, label, previous)
+        db.execute("PRAGMA defer_foreign_keys = ON")
+        updated = db.execute("UPDATE drives SET label=? WHERE label=?", (label, previous))
+        if not updated.rowcount:
+            raise ValueError("The drive is no longer in the catalog.")
+        db.execute("UPDATE files SET drive=? WHERE drive=?", (label, previous))
+        db.execute("UPDATE file_details SET drive=? WHERE drive=?", (label, previous))
+
+
+def suggested_category(db, label):
+    types = {row[0] for row in db.execute("""
+        SELECT DISTINCT content_type(files.path, drives.root, file_details.fields)
+        FROM files JOIN drives ON drives.label = files.drive
+        LEFT JOIN file_details ON (file_details.drive, file_details.path) = (files.drive, files.path)
+        WHERE files.drive = ?
+    """, (label,))}
+    types &= LABEL_PREFIXES.keys()
+    if len(types) == 1:
+        return types.pop()
+    return "Mixed" if types else "General"
+
+
 def scan(database, label, root, progress, replace=False):
     if not root.is_dir():
         raise OSError(f"Folder unavailable: {root}")
@@ -127,6 +172,7 @@ def scan(database, label, root, progress, replace=False):
         raise error
 
     with closing(open_db(database)) as db, db:
+        db.execute("BEGIN IMMEDIATE")
         if replace:
             changed = db.execute("UPDATE drives SET root=?, scanned=? WHERE label=?",
                                  (str(root), datetime.now().isoformat(timespec="seconds"), label))
@@ -134,6 +180,7 @@ def scan(database, label, root, progress, replace=False):
                 raise ValueError("The selected catalog entry no longer exists.")
             db.execute("DELETE FROM files WHERE drive=?", (label,))
         else:
+            check_label(db, label)
             db.execute("INSERT INTO drives VALUES (?, ?, ?)",
                        (label, str(root), datetime.now().isoformat(timespec="seconds")))
         for directory, folders, files in os.walk(root, onerror=fail):
@@ -201,6 +248,44 @@ def display_size(size):
         amount /= 1024
 
 
+class DriveLabelDialog(simpledialog.Dialog):
+    def __init__(self, parent, used, category, previous=None):
+        self.used = used
+        self.category = category
+        self.previous = previous
+        super().__init__(parent, "Physical drive label")
+
+    def body(self, frame):
+        ttk.Label(frame, text="Print this label and stick it on the drive.").pack(anchor="w")
+        ttk.Label(frame, text="Content for suggested label").pack(anchor="w", pady=(10, 3))
+        self.contents = ttk.Combobox(frame, values=tuple(LABEL_PREFIXES), state="readonly")
+        self.contents.set(self.category)
+        self.contents.pack(fill="x")
+        self.contents.bind("<<ComboboxSelected>>", self.suggest)
+        ttk.Label(frame, text="Physical label").pack(anchor="w", pady=(10, 3))
+        self.entry = ttk.Entry(frame, width=36)
+        self.entry.pack(fill="x")
+        ttk.Button(frame, text="Use suggested label", command=self.suggest).pack(anchor="w", pady=(6, 0))
+        if self.previous:
+            self.entry.insert(0, self.previous)
+        else:
+            self.suggest()
+        return self.entry
+
+    def suggest(self, _event=None):
+        self.entry.delete(0, "end")
+        self.entry.insert(0, next_label(self.contents.get(), self.used))
+
+    def validate(self):
+        label = self.entry.get().strip()
+        used = {value.casefold() for value in self.used if value != self.previous}
+        if not label or label.casefold() in used:
+            messagebox.showerror("Physical label", "Enter a unique physical label.", parent=self)
+            return False
+        self.result = label
+        return True
+
+
 class Catalog:
     def __init__(self, window, database):
         self.window = window
@@ -244,25 +329,34 @@ class Catalog:
         self.tabs = ttk.Notebook(main)
         self.tabs.pack(fill="both", expand=True, pady=(14, 8))
         self.catalog = self.table("Inventory", [
-            ("Drive", 120), ("Path on drive", 530), ("File type", 125),
+            ("Drive label", 120), ("Path on drive", 530), ("File type", 125),
             ("Resolution", 90), ("Size", 85)])
         self.matches = self.table("Duplicate review", [
-            ("Likely match", 290), ("Drive", 110), ("Path on drive", 320),
+            ("Likely match", 290), ("Drive label", 110), ("Path on drive", 320),
             ("Resolution", 85), ("Size", 85), ("Review", 150)])
+        self.registry = self.table("Drives", [
+            ("Physical label", 145), ("Last scanned folder", 450), ("Last scan", 170),
+            ("Files", 85), ("Cataloged size", 115)], files=False)
+        actions = ttk.Frame(self.registry.master)
+        actions.grid(row=2, column=0, sticky="w", pady=6)
+        ttk.Button(actions, text="Change label…", command=self.change_label).pack(side="left")
+        ttk.Button(actions, text="Copy label", command=self.copy_label).pack(side="left", padx=6)
+        ttk.Button(actions, text="View files", command=self.view_drive).pack(side="left")
+        self.registry.bind("<Double-1>", lambda _: self.view_drive())
         self.tabs.bind("<<NotebookTabChanged>>", lambda _: self.refresh())
         self.status = tk.StringVar()
         ttk.Label(main, textvariable=self.status, wraplength=1040).pack(anchor="w")
         self.load_drives()
         self.refresh()
 
-    def table(self, title, columns):
+    def table(self, title, columns, files=True):
         frame = ttk.Frame(self.tabs)
         self.tabs.add(frame, text=title)
         table = ttk.Treeview(frame, columns=tuple(label for label, _ in columns), show="headings")
         table.entries = {}
         for label, width in columns:
             table.heading(label, text=label)
-            table.column(label, width=width, stretch=label == "Path on drive")
+            table.column(label, width=width, stretch=label in {"Path on drive", "Last scanned folder"})
         vertical = ttk.Scrollbar(frame, command=table.yview)
         horizontal = ttk.Scrollbar(frame, orient="horizontal", command=table.xview)
         table.configure(yscrollcommand=vertical.set, xscrollcommand=horizontal.set)
@@ -271,7 +365,8 @@ class Catalog:
         horizontal.grid(row=1, column=0, sticky="ew")
         frame.columnconfigure(0, weight=1)
         frame.rowconfigure(0, weight=1)
-        table.bind("<Double-1>", self.show_file)
+        if files:
+            table.bind("<Double-1>", self.show_file)
         return table
 
     def show_file(self, event):
@@ -287,7 +382,7 @@ class Catalog:
         if drive is None:
             self.refresh()
             return
-        information = (f"Drive: {label}\nLast scanned: {drive['scanned']}\n"
+        information = (f"Drive label: {label}\nLast scanned: {drive['scanned']}\n"
                        f"File type: {category}\nSize: {size}\nResolution: {resolution}")
         panel = tk.Toplevel(self.window)
         panel.title("Catalog entry")
@@ -330,7 +425,11 @@ class Catalog:
         self.rescan.configure(state="normal" if selected != "All drives" and not self.busy else "disabled")
         search = self.search.get().strip().casefold()
         drive = "" if selected == "All drives" else selected
-        reviewing = self.tabs.index("current") == 1
+        tab = self.tabs.index("current")
+        if tab == 2:
+            self.refresh_registry()
+            return
+        reviewing = tab == 1
         table = self.matches if reviewing else self.catalog
         table.delete(*table.get_children())
         table.entries.clear()
@@ -384,16 +483,59 @@ class Catalog:
                 status = "Showing the first 2,000 rows. Narrow the search for more. " + status
             self.status.set(status)
 
+    def refresh_registry(self):
+        table = self.registry
+        selected = table.selection()
+        table.delete(*table.get_children())
+        with closing(open_db(self.database)) as db:
+            rows = db.execute("""
+                SELECT label, root, scanned, COUNT(files.path), COALESCE(SUM(files.size), 0)
+                FROM drives LEFT JOIN files ON files.drive = drives.label
+                GROUP BY label ORDER BY label COLLATE NOCASE
+            """).fetchall()
+        for label, root, scanned, count, size in rows:
+            table.insert("", "end", iid=label, values=(label, root, scanned, f"{count:,}", display_size(size)))
+        if selected and table.exists(selected[0]):
+            table.selection_set(selected[0])
+        if not self.busy:
+            self.status.set("Match the physical label to your drive, then select View files to browse it.")
+
+    def copy_label(self):
+        selected = self.registry.selection()
+        if selected:
+            self.window.clipboard_clear()
+            self.window.clipboard_append(selected[0])
+
+    def view_drive(self):
+        selected = self.registry.selection()
+        if selected:
+            self.drive.set(selected[0])
+            self.search.set("")
+            self.category.current(0)
+            self.tabs.select(0)
+
+    def change_label(self):
+        selected = self.registry.selection()
+        if not selected or self.busy:
+            return
+        previous = selected[0]
+        with closing(open_db(self.database)) as db:
+            category = suggested_category(db, previous)
+        dialog = DriveLabelDialog(self.window, self.drives["values"], category, previous)
+        if dialog.result and dialog.result != previous:
+            try:
+                rename_drive(self.database, previous, dialog.result)
+            except (ValueError, sqlite3.Error) as error:
+                messagebox.showerror("Could not change label", str(error), parent=self.window)
+                return
+            self.load_drives(dialog.result)
+            self.refresh()
+            self.registry.selection_set(dialog.result)
+
     def add_drive(self):
-        label = simpledialog.askstring("Add drive", "Name this drive so you can identify it later.",
-                                      parent=self.window)
-        if not label or not label.strip():
-            return
-        label = label.strip()
-        if any(label.casefold() == value.casefold() for value in self.drives["values"]):
-            messagebox.showerror("Name already used", "Choose a unique drive name.", parent=self.window)
-            return
-        self.choose_folder(label)
+        dialog = DriveLabelDialog(self.window, self.drives["values"], "General")
+        if dialog.result:
+            self.choose_folder(dialog.result)
 
     def rescan_drive(self):
         self.choose_folder(self.drive.get(), replace=True)
