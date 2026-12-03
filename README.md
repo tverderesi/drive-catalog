@@ -16,4 +16,6 @@ Drive Catalog indexes external drives so you can find files, browse media metada
 
 Run the app where your external drives are connected. You’ll need Python 3.10 or newer with Tkinter. Use `py drive_catalog.py` on Windows or `python3 drive_catalog.py` on macOS and Linux. Select **Add drive** and choose the drive’s root folder.
 
+Choose a content type for a suggested physical label, such as `MU-001` for music or `SW-001` for software. Print the same label for the drive enclosure. The **Drives** tab lets you copy labels, update them, and find the files on each drive.
+
 FFmpeg enables media metadata and local artwork previews. Pillow adds image details such as camera make and model. See the [full setup and usage guide](README.txt).

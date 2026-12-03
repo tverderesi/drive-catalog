@@ -13,8 +13,20 @@ macOS and Linux
   Some Linux distributions package it separately (python3-tk on Ubuntu).
 
 Add drive
-  Give the drive a label you can recognize, then choose its root folder.
+  Choose the main content type for a suggested physical label, such as
+  MU-001 for music, SW-001 for software or MIX-001 for mixed contents.
+  Use the suggestion or enter your own label. Print the exact text with
+  your label maker, stick it on the drive, then choose its root folder.
   Scan one drive at a time. Unplug it after the scan completes.
+
+Drives
+  The Drives tab lists physical labels, last scanned folders, dates and
+  file counts. Select a drive and use Copy label for your label maker,
+  or View files to filter the Inventory by that drive.
+  Use Change label and then Use suggested label to pick an ID based on
+  an existing drive's cataloged file types. The app suggests Mixed when
+  it finds multiple recognized types. You can edit any suggestion.
+  Changing a label updates your saved catalog without rescanning.
 
 Inventory
   Search saved file paths or metadata, including artist, album and title.
