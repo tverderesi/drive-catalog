@@ -57,6 +57,16 @@ Metadata and artwork
   If a tool or metadata is unavailable, the scan still saves the
   inventory. Rescan an existing drive to collect metadata and artwork.
 
+Internet metadata lookup
+  Select a movie or TV episode and use Look up online in the inspector.
+  Search an editable title and optional year, select a match, preview its
+  metadata and poster, then save. TVmaze supports TV shows without a token.
+  TMDB supports movies and TV shows with a user-provided read access token
+  (https://www.themoviedb.org/settings/api). The token stays in memory for
+  the current session. Tags and poster thumbnails are cached offline and
+  survive rescans. Only search parameters are sent, never the original file
+  or its full drive path. No automatic online queries occur during scans.
+
 Auto-organize
   Organized view groups catalog entries by category and works offline.
   Select one connected drive and click Organize files on drive. Review

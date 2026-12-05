@@ -38,6 +38,13 @@ def self_test():
         catalog.catalog.selection_set(row)
         catalog.update_inspector()
         assert 'Episode: 4' in catalog.inspector_text.get()
+        assert str(catalog.lookup_button['state']) == 'normal'
+        from app.ui.online_lookup import open_lookup
+        dialog = open_lookup(window, catalog.service, 'TV shows', 'Example.Show.S02E04.mkv', {},
+                             lambda *_: None, lambda: '', lambda _: None)
+        window.update_idletasks()
+        assert dialog.title() == 'Look up online metadata'
+        dialog.destroy()
         catalog.navigation.selection_set('All types')
         catalog.select_category()
         assert 'Show' not in catalog.catalog['columns']

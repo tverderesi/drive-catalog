@@ -58,11 +58,12 @@ class CatalogRepository:
                 """, params).fetchall()
         return rows
 
-    def update_metadata(self, label, relative, updates):
+    def update_metadata(self, label, relative, updates, *, artwork=None, online=False):
         """Save catalog-only edits and preserve them across rescans."""
         import json
-        from app.domain.metadata import EDITABLE_TAGS
-        if any(key not in EDITABLE_TAGS for key in updates):
+        from app.domain.metadata import EDITABLE_TAGS, ONLINE_TAGS
+        allowed = (*EDITABLE_TAGS, *ONLINE_TAGS) if online else EDITABLE_TAGS
+        if any(key not in allowed for key in updates):
             raise ValueError("Unsupported editable metadata field.")
         with closing(open_db(self.database)) as db, db:
             if not db.execute('SELECT 1 FROM files WHERE drive=? AND path=?', (label, relative)).fetchone():
@@ -77,7 +78,7 @@ class CatalogRepository:
                     fields[key] = value
                 else:
                     fields.pop(key, None)
-            db.execute('''INSERT INTO metadata_overrides(drive, path, fields) VALUES(?, ?, ?)
-                ON CONFLICT(drive, path) DO UPDATE SET fields=excluded.fields''', (label, relative, json.dumps(overrides, ensure_ascii=False)))
-            db.execute('''INSERT INTO file_details(drive, path, fields, artwork) VALUES(?, ?, ?, NULL)
-                ON CONFLICT(drive, path) DO UPDATE SET fields=excluded.fields''', (label, relative, json.dumps(fields, ensure_ascii=False)))
+            db.execute('''INSERT INTO metadata_overrides(drive, path, fields, artwork) VALUES(?, ?, ?, ?)
+                ON CONFLICT(drive, path) DO UPDATE SET fields=excluded.fields, artwork=COALESCE(excluded.artwork,metadata_overrides.artwork)''', (label, relative, json.dumps(overrides, ensure_ascii=False), artwork))
+            db.execute('''INSERT INTO file_details(drive, path, fields, artwork) VALUES(?, ?, ?, ?)
+                ON CONFLICT(drive, path) DO UPDATE SET fields=excluded.fields, artwork=COALESCE(excluded.artwork,file_details.artwork)''', (label, relative, json.dumps(fields, ensure_ascii=False), artwork))

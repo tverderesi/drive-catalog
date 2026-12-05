@@ -34,3 +34,19 @@ def visible_metadata(path, fields, category):
                     values['Show'] = folder
                     break
     return values
+
+
+ONLINE_TAGS = ('Metadata source', 'Source URL', 'Overview', 'Original title')
+
+
+def lookup_defaults(path, fields, category):
+    visible = visible_metadata(path, fields, category)
+    value = visible.get('Show') if category == 'TV shows' else visible.get('Title')
+    name = value or PurePosixPath(path.replace('\\', '/')).stem
+    year_match = re.search(r'(?<!\d)((?:19|20)\d{2})(?!\d)', name)
+    year = year_match.group(1) if year_match and year_match.start() > 0 else str(visible.get('Date', ''))[:4]
+    if year_match and year_match.start() > 0:
+        name = name[:year_match.start()]
+    else:
+        name = re.split(r'(?i)(?:[ ._\-\[(]+)(?:\d{3,4}p|4k|2160p|bluray|web[- .]?dl|webrip|hdtv|x26[45]|hevc)\b', name)[0]
+    return re.sub(r'[._]+', ' ', name).strip(' -[]()'), year if year.isdigit() and len(year) == 4 else '', str(visible.get('Season', '')), str(visible.get('Episode', ''))

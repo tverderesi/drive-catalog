@@ -25,6 +25,15 @@ Use **Install media tools** to set up optional FFmpeg and Pillow support. The sc
 - Move a selected file to the operating system Trash / Recycle Bin after confirming its full path. Unavailable recycling or changed/offline files produce an error rather than a permanent deletion attempt.
 - Physical organization previews loose files and single-category folders. Folders with multiple files move together; a folder containing exactly one file is flattened, and the source folder is removed only if empty. Existing targets and mixed/music folders are skipped. Successful moves remove the original path.
 
+## Internet metadata lookup
+
+Select a movie or TV episode and choose **Look up online…** in the file inspector. Edit the suggested title and year, search, select a matching result, preview its details and poster, then save. The tool sends only the search title and optional year/season/episode values to the selected service; it never uploads a media file or the full local path. Imported tags and poster thumbnails are stored offline and survive rescans and organizer moves.
+
+- **TVmaze** — free, no API token needed for TV shows, including episode names and air dates. [TVmaze API](https://www.tvmaze.com/api), [CC BY-SA data license](https://creativecommons.org/licenses/by-sa/4.0/).
+- **TMDB** — movies and TV shows, with genres, release dates, descriptions, and posters. Enter your [API Read Access Token](https://www.themoviedb.org/settings/api) in the lookup dialog; it is remembered for the current session only. Alternatively set `TMDB_READ_TOKEN` in your environment. This product uses the TMDB API but is not endorsed or certified by TMDB.
+
+Lookups are opt-in. Nothing is automatically matched, overwritten, or downloaded during a scan.
+
 ## Downloads / native builds
 
 The [Build native bundles workflow](https://github.com/tverderesi/drive-catalog/actions/workflows/build-bundles.yml) builds and tests standalone apps for Apple Silicon Macs, Intel Macs and 64-bit Windows. Download the artifact for your operating system from a successful workflow run. The macOS archive contains `Drive Catalog.app`; extract it before opening. The Windows artifact contains `Drive-Catalog-Windows-x64.exe`. Python, Tk, Pillow and native Trash support are bundled; FFmpeg remains optional and can be installed through the in-app media tools button. These are unsigned development builds, not notarized or signed installers.

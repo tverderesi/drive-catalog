@@ -1,4 +1,5 @@
 """Build and smoke-test a standalone native application on the current OS."""
+import argparse
 import platform
 import subprocess
 import sys
@@ -9,6 +10,10 @@ APP_NAME = 'Drive Catalog'
 
 
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--distpath", type=Path, default=ROOT / "dist", help="Output folder; use a separate folder when an existing app is running")
+    args = parser.parse_args()
+    dist = args.distpath.resolve()
     assets = ROOT / 'app' / 'assets'
     if sys.platform == 'darwin':
         flags = ['--onedir', '--icon', str(assets / 'drive_catalog.icns'),
@@ -18,10 +23,10 @@ def main():
     else:
         raise SystemExit('Build on macOS or Windows, not Linux.')
     subprocess.run([sys.executable, '-m', 'PyInstaller', '--noconfirm', '--clean',
-                    '--windowed', '--name', APP_NAME,
+                    '--windowed', '--name', APP_NAME, '--distpath', str(dist),
                     '--add-data', f'{assets / "drive_catalog.png"}:app/assets',
+                    '--add-data', f'{assets / "tmdb-logo.png"}:app/assets',
                     *flags, str(ROOT / 'drive_catalog.py')], cwd=ROOT, check=True)
-    dist = ROOT / 'dist'
     if sys.platform == 'darwin':
         bundle = dist / f'{APP_NAME}.app'
         binary = bundle / 'Contents' / 'MacOS' / APP_NAME

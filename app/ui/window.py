@@ -9,6 +9,7 @@ from app.application.service import CatalogService
 from app.application.jobs import BackgroundJob
 from app.domain.metadata import CATEGORY_COLUMNS, visible_metadata
 from app.ui.metadata_editor import edit_metadata
+from app.ui.online_lookup import open_lookup
 
 def display_size(size):
     amount = float(size)
@@ -24,6 +25,7 @@ class Catalog:
         self.service = service if service is not None else CatalogService(database)
         self.repository = self.service.repository
         self.job = None
+        self._tmdb_token = ""
         self.organizing = False
         self.busy = False
         self.search_timer = None
@@ -101,6 +103,8 @@ class Catalog:
         self.detail_button.pack(fill='x', pady=3)
         self.edit_button = ttk.Button(inspector, text='Edit metadata…', command=self.edit_selected, state='disabled')
         self.edit_button.pack(fill='x', pady=3)
+        self.lookup_button = ttk.Button(inspector, text='Look up online…', command=self.lookup_selected, state='disabled')
+        self.lookup_button.pack(fill='x', pady=3)
         self.trash_button = ttk.Button(inspector, text='Move to Trash…', command=self.trash_selected, state='disabled')
         self.trash_button.pack(fill='x', pady=3)
         self.catalog = self.table("Inventory", [
@@ -176,6 +180,7 @@ class Catalog:
         self.inspector_art.image = None
         for button in (self.detail_button, self.edit_button, self.trash_button):
             button.configure(state='normal' if entry and not self.busy else 'disabled')
+        self.lookup_button.configure(state='normal' if entry and not self.busy and entry[2] in {'Movies & videos', 'TV shows'} else 'disabled')
         if not entry:
             self.inspector_title.set('Select a file')
             self.inspector_text.set('Artwork and metadata appear here.')
@@ -186,7 +191,7 @@ class Catalog:
         values = visible_metadata(relative, fields, category)
         self.inspector_title.set(values.get('Title') or Path(relative).name)
         lines = [category, f'Drive: {label}', f'Size: {size}']
-        for tag in ('Show', 'Season', 'Episode', 'Artist', 'Album', 'Duration', 'Dimensions'):
+        for tag in ('Show', 'Season', 'Episode', 'Genre', 'Date', 'Duration', 'Dimensions', 'Metadata source'):
             if values.get(tag):
                 lines.append(f'{tag}: {values[tag]}')
         self.inspector_text.set('\n'.join(lines) + '\n\n' + relative)
@@ -210,6 +215,20 @@ class Catalog:
                 self.refresh()
                 self.status.set('Catalog metadata updated.')
             edit_metadata(self.window, label, relative, category, fields, save)
+
+    def lookup_selected(self, entry=None):
+        entry = entry or self.selected_entry()
+        if not entry or self.busy or entry[2] not in {'Movies & videos', 'TV shows'}:
+            return
+        label, relative, category, _, _ = entry
+        _, details = self.repository.file_details(label, relative)
+        fields = json.loads(details['fields']) if details else {}
+        def save(tags, artwork):
+            self.service.save_online_metadata(label, relative, tags, artwork)
+            self.refresh()
+            self.status.set('Online metadata saved to the offline catalog.')
+        open_lookup(self.window, self.service, category, relative, fields, save,
+                    lambda: self._tmdb_token, lambda value: setattr(self, '_tmdb_token', value))
 
     def trash_selected(self, entry=None):
         entry = entry or self.selected_entry()
@@ -264,12 +283,17 @@ class Catalog:
             information += "\n" + "\n".join(f"{key}: {value}" for key, value in fields.items())
         ttk.Label(content, text=str(Path(drive["root"]) / relative), wraplength=520,
                   font=("TkDefaultFont", 11, "bold")).pack(anchor="w", pady=(0, 8))
-        ttk.Label(content, text=information, wraplength=520).pack(anchor="w")
+        detail_text = tk.Text(content, wrap="word", height=15, width=63)
+        detail_text.insert("1.0", information)
+        detail_text.configure(state="disabled")
+        detail_text.pack(fill="both", expand=True)
         buttons = ttk.Frame(content)
         buttons.pack(fill='x', pady=(12, 0))
         ttk.Button(buttons, text='Close', command=panel.destroy).pack(side='right')
         if not self.busy:
             ttk.Button(buttons, text='Edit metadata…', command=lambda: (panel.destroy(), self.edit_selected(entry))).pack(side='left', padx=(0, 6))
+            if category in {'Movies & videos', 'TV shows'}:
+                ttk.Button(buttons, text='Look up online…', command=lambda: (panel.destroy(), self.lookup_selected(entry))).pack(side='left', padx=(0, 6))
             ttk.Button(buttons, text='Move to Trash…', command=lambda: (panel.destroy(), self.trash_selected(entry))).pack(side='left')
         panel.bind("<Escape>", lambda _: panel.destroy())
 

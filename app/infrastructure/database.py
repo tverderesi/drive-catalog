@@ -28,7 +28,7 @@ def initialize(database):
             );
             CREATE INDEX IF NOT EXISTS files_match ON files(match_key);
             CREATE TABLE IF NOT EXISTS metadata_overrides (
-                drive TEXT REFERENCES drives(label), path TEXT NOT NULL, fields TEXT NOT NULL,
+                drive TEXT REFERENCES drives(label), path TEXT NOT NULL, fields TEXT NOT NULL, artwork BLOB,
                 PRIMARY KEY (drive, path)
             );
             CREATE TABLE IF NOT EXISTS file_details (
@@ -37,5 +37,8 @@ def initialize(database):
                 FOREIGN KEY (drive, path) REFERENCES files(drive, path) ON DELETE CASCADE
             );
         """)
+        if "artwork" not in {row[1] for row in db.execute("PRAGMA table_info(metadata_overrides)")}:
+            db.execute("ALTER TABLE metadata_overrides ADD COLUMN artwork BLOB")
+        db.commit()
 
 

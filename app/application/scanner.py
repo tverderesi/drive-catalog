@@ -68,7 +68,7 @@ def scan(database, label, root, progress, replace=False):
         else:
             db.execute("INSERT INTO drives VALUES (?, ?, ?)",
                        (label, str(root), datetime.now().isoformat(timespec="seconds")))
-        overrides = {row["path"]: json.loads(row["fields"]) for row in db.execute("SELECT path, fields FROM metadata_overrides WHERE drive=?", (label,))}
+        overrides = {row["path"]: (json.loads(row["fields"]), row["artwork"]) for row in db.execute("SELECT path, fields, artwork FROM metadata_overrides WHERE drive=?", (label,))}
         for path, metadata in candidates():
             name = path.name
             key, quality, resolution = identify(name)
@@ -89,7 +89,9 @@ def scan(database, label, root, progress, replace=False):
                 if suffix in VIDEO:
                     if quality:
                         fields["Resolution source"] = "Video stream" if height else "Filename"
-            for field, value in overrides.get(relative, {}).items():
+            tags, online_artwork = overrides.get(relative, ({}, None))
+            artwork = online_artwork or artwork
+            for field, value in tags.items():
                 if value:
                     fields[field] = value
                 else:
