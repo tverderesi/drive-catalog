@@ -5,6 +5,8 @@ import json
 import os
 import re
 import ssl
+import sys
+from pathlib import Path
 from dataclasses import dataclass, field
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode, urlparse
@@ -47,7 +49,10 @@ def _request(url, token='', limit=3_000_000):
             import certifi
             context = ssl.create_default_context(cafile=certifi.where())
         except ImportError:
-            context = ssl.create_default_context()
+            # python.org installs may lack their optional certificate symlink.
+            # Use macOS's system CA bundle rather than disabling verification.
+            system_certs = Path("/etc/ssl/cert.pem")
+            context = ssl.create_default_context(cafile=str(system_certs)) if sys.platform == "darwin" and system_certs.is_file() else ssl.create_default_context()
         opener = build_opener(HTTPSHandler(context=context), _SameHostRedirect())
         with opener.open(Request(url, headers=headers), timeout=15) as response:
             data = response.read(limit + 1)
@@ -63,6 +68,8 @@ def _request(url, token='', limit=3_000_000):
             raise FileNotFoundError('The requested title or episode was not found.') from error
         raise OSError(f'Metadata service returned HTTP {error.code}.') from error
     except URLError as error:
+        if isinstance(error.reason, ssl.SSLCertVerificationError):
+            raise OSError("The secure connection could not verify the provider certificate. Use the native bundle or update your Python certificates.") from error
         raise OSError('Could not reach the metadata service. Check your internet connection.') from error
 
 
