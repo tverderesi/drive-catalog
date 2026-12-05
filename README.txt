@@ -57,6 +57,9 @@ Rescan
   the folder again. You can select a new mount path after reconnecting.
   A completed rescan replaces that drive's previous inventory. Choose the
   same drive and folder scope. Symlinks and junctions are skipped.
+  macOS volume service folders (Spotlight, Trash, filesystem events,
+  temporary items and document revisions) at the selected root are skipped.
+  Other access errors still preserve the previous catalog.
 
 Catalog storage
   The SQLite database lives in .drive-catalog/catalog.sqlite3 inside your

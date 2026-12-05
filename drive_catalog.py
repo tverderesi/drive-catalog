@@ -20,6 +20,8 @@ AUDIO = {".mp3", ".flac", ".wav", ".aac", ".m4a", ".aiff", ".aif", ".ogg", ".opu
 PICTURE = {".jpg", ".jpeg", ".png", ".gif", ".webp", ".heic", ".heif", ".avif",
            ".bmp", ".tiff", ".tif", ".dng", ".cr2", ".cr3", ".nef", ".arw", ".raf", ".svg"}
 MEDIA = VIDEO | AUDIO | PICTURE
+# macOS maintains these private service directories on mounted volumes.
+MACOS_VOLUME_SYSTEM_DIRS = frozenset({".spotlight-v100", ".fseventsd", ".trashes", ".temporaryitems", ".documentrevisions-v100"})
 GAME = {".nes", ".sfc", ".smc", ".gb", ".gbc", ".gba", ".nds", ".3ds",
         ".n64", ".z64", ".v64", ".gcm", ".wbfs", ".xci", ".nsp"}
 SOFTWARE = {".exe", ".msi", ".msix", ".appimage", ".deb", ".rpm",
@@ -138,8 +140,10 @@ def scan(database, label, root, progress, replace=False):
                        (label, str(root), datetime.now().isoformat(timespec="seconds")))
         for directory, folders, files in os.walk(root, onerror=fail):
             base = Path(directory)
-            folders[:] = [name for name in folders if not (base / name).is_symlink()
-                           and not getattr(base / name, "is_junction", lambda: False)()]
+            folders[:] = [name for name in folders
+                          if not (base == root and name.casefold() in MACOS_VOLUME_SYSTEM_DIRS)
+                          and not (base / name).is_symlink()
+                          and not getattr(base / name, "is_junction", lambda: False)()]
             for name in files:
                 path = base / name
                 metadata = path.lstat()
