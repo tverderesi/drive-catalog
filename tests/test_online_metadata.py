@@ -1,5 +1,6 @@
 """Provider parsing and persistent online metadata, without credentials or external requests."""
 import json
+from contextlib import closing
 import sqlite3
 import unittest
 from pathlib import Path
@@ -60,9 +61,9 @@ class OnlineMetadataTests(unittest.TestCase):
     def test_existing_database_migration_preserves_overrides(self):
         with TemporaryDirectory() as tmp:
             database = Path(tmp) / 'catalog.sqlite3'
-            with sqlite3.connect(database) as db:
+            with closing(sqlite3.connect(database)) as db, db:
                 db.execute('CREATE TABLE metadata_overrides(drive TEXT,path TEXT,fields TEXT NOT NULL,PRIMARY KEY(drive,path))')
                 db.execute('INSERT INTO metadata_overrides VALUES(?,?,?)', ('Test', 'file.mkv', '{"Title":"An edit"}'))
             initialize(database)
-            with sqlite3.connect(database) as db:
+            with closing(sqlite3.connect(database)) as db, db:
                 self.assertEqual(db.execute('SELECT fields, artwork FROM metadata_overrides').fetchone(), ('{"Title":"An edit"}', None))
