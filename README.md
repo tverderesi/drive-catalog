@@ -16,11 +16,18 @@ Drive Catalog indexes external drives so you can find files, browse media metada
 
 Run the app where your external drives are connected. You’ll need Python 3.10 or newer with Tkinter. Use `py drive_catalog.py` on Windows or `python3 drive_catalog.py` on macOS and Linux. Select **Add drive** and choose the drive’s root folder.
 
-Use **Install media tools** to set up optional FFmpeg and Pillow support. The scan shows a percentage, count, and current path. **Organized view** groups catalog files offline; **Organize files on drive** previews optional non-overwriting moves of loose files. See the [full setup and usage guide](README.txt).
+Use **Install media tools** to set up optional FFmpeg and Pillow support. The scan shows a percentage, count, and current path. **Organized view** groups catalog files offline; **Organize files on drive** previews non-overwriting moves of loose files and single-category folders. The library excludes music so it can be managed independently by MusicBee. See the [full setup and usage guide](README.txt).
+
+## Media library interface
+
+- Browse media categories in the left sidebar, with context-specific columns (TV show, season, episode, title, duration, and more), sortable headers, and a file inspector with saved artwork.
+- Edit catalog metadata and category from the file inspector. Corrections persist across rescans and organizer moves; original media tags are not overwritten.
+- Move a selected file to the operating system Trash / Recycle Bin after confirming its full path. Unavailable recycling or changed/offline files produce an error rather than a permanent deletion attempt.
+- Physical organization previews loose files and single-category folders. Folders with multiple files move together; a folder containing exactly one file is flattened, and the source folder is removed only if empty. Existing targets and mixed/music folders are skipped. Successful moves remove the original path.
 
 ## Downloads / native builds
 
-The [Build native bundles workflow](https://github.com/tverderesi/drive-catalog/actions/workflows/build-bundles.yml) builds and tests standalone apps for Apple Silicon Macs, Intel Macs and 64-bit Windows. Download the artifact for your operating system from a successful workflow run. The macOS archive contains `Drive Catalog.app`; extract it before opening. The Windows artifact contains `Drive-Catalog-Windows-x64.exe`. Python, Tk and Pillow are bundled; FFmpeg remains optional and can be installed through the in-app media tools button. These are unsigned development builds, not notarized or signed installers.
+The [Build native bundles workflow](https://github.com/tverderesi/drive-catalog/actions/workflows/build-bundles.yml) builds and tests standalone apps for Apple Silicon Macs, Intel Macs and 64-bit Windows. Download the artifact for your operating system from a successful workflow run. The macOS archive contains `Drive Catalog.app`; extract it before opening. The Windows artifact contains `Drive-Catalog-Windows-x64.exe`. Python, Tk, Pillow and native Trash support are bundled; FFmpeg remains optional and can be installed through the in-app media tools button. These are unsigned development builds, not notarized or signed installers.
 
 To build locally on macOS or Windows using Python 3.15:
 

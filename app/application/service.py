@@ -1,5 +1,6 @@
 """Application facade used by the desktop controller."""
 from app.application.scanner import scan
+from app.application.trash import move_to_trash
 from app.application.organizer import plan_moves, apply_moves
 from app.infrastructure.repository import CatalogRepository
 from app.infrastructure.dependency_setup import missing_dependencies, install_dependencies
@@ -24,3 +25,9 @@ class CatalogService:
 
     def install_media_tools(self, progress):
         return install_dependencies(progress)
+
+    def update_metadata(self, label, relative, updates):
+        return self.repository.update_metadata(label, relative, updates)
+
+    def trash_file(self, label, relative):
+        return move_to_trash(self.database, label, relative)

@@ -1,2 +1,5 @@
 PyInstaller==6.22.3
 Pillow==13.0.0
+Send2Trash==2.2.0
+pyobjc-framework-Cocoa==13.1; sys_platform == "darwin"
+pywin32>=305; sys_platform == "win32"

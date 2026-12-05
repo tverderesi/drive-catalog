@@ -5,13 +5,16 @@ from tempfile import TemporaryDirectory
 from pathlib import Path
 import tkinter as tk
 from tkinter import messagebox
-from app.infrastructure.database import initialize
+from app.infrastructure.database import initialize, open_db
+from contextlib import closing
 from app.ui.window import Catalog
 
 def self_test():
     """Verify frozen imports, Tk and catalog construction without opening real data."""
     from PIL import Image
+    import send2trash
     assert Image is not None
+    assert not send2trash.send2trash.__module__.endswith('.legacy')
     with TemporaryDirectory() as temporary:
         database = Path(temporary) / 'test.sqlite3'
         initialize(database)
@@ -21,6 +24,23 @@ def self_test():
         window.update_idletasks()
         assert catalog.summary.get().startswith('0 drives')
         assert catalog.app_icon.width() > 0
+        with closing(open_db(database)) as db, db:
+            db.execute('INSERT INTO drives VALUES(?,?,?)', ('Sample', temporary, 'test'))
+            db.execute('INSERT INTO files VALUES(?,?,?,?,?,?)', ('Sample', 'Example.Show.S02E04.mkv', 5, 'episode:example', 1080, '1080P'))
+            db.execute('INSERT INTO file_details VALUES(?,?,?,?)', ('Sample', 'Example.Show.S02E04.mkv', '{"Show": "Example Show", "Season": "2", "Episode": "4"}', None))
+        catalog.load_drives()
+        catalog.navigation.selection_set('TV shows')
+        catalog.select_category()
+        window.update_idletasks()
+        row = catalog.catalog.get_children()[0]
+        assert catalog.catalog.set(row, 'Show') == 'Example Show'
+        assert catalog.catalog.set(row, 'Season') == '2'
+        catalog.catalog.selection_set(row)
+        catalog.update_inspector()
+        assert 'Episode: 4' in catalog.inspector_text.get()
+        catalog.navigation.selection_set('All types')
+        catalog.select_category()
+        assert 'Show' not in catalog.catalog['columns']
         window.destroy()
 
 

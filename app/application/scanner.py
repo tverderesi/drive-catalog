@@ -6,21 +6,24 @@ import stat
 from contextlib import closing
 from datetime import datetime
 from pathlib import Path
-from app.domain.classification import MACOS_VOLUME_SYSTEM_DIRS, MEDIA, VIDEO, AUDIO, PICTURE, identify
+from app.domain.classification import SYSTEM_VOLUME_DIRS, MEDIA, VIDEO, AUDIO, PICTURE, identify, content_type, is_system_artifact
 from app.infrastructure.database import open_db
 from app.infrastructure.media_metadata import inspect_media, thumbnail
 
-def walk_files(root):
+def walk_files(root, *, exclude_music=False):
     def fail(error):
         raise error
 
     for directory, folders, files in os.walk(root, onerror=fail):
         base = Path(directory)
         folders[:] = [name for name in folders
-                      if not (base == root and name.casefold() in MACOS_VOLUME_SYSTEM_DIRS)
+                      if not (base == root and name.casefold() in SYSTEM_VOLUME_DIRS)
+                      and not (exclude_music and name.casefold() in {"music", "musicbee"})
                       and not (base / name).is_symlink()
                       and not getattr(base / name, "is_junction", lambda: False)()]
         for name in files:
+            if is_system_artifact(name):
+                continue
             path = base / name
             metadata = path.lstat()
             if stat.S_ISREG(metadata.st_mode):
@@ -33,6 +36,7 @@ def scan(database, label, root, progress, replace=False):
     batch = []
     details = []
     count = 0
+    processed = 0
     ffprobe = shutil.which("ffprobe")
     ffmpeg = shutil.which("ffmpeg")
     thumbnail.cache_clear()
@@ -44,7 +48,14 @@ def scan(database, label, root, progress, replace=False):
         details.clear()
 
     progress(0, None, None)
-    total = sum(1 for _ in walk_files(root))
+    def candidates():
+        if root.name.casefold() in {"music", "musicbee"}:
+            return
+        for path, metadata in walk_files(root, exclude_music=True):
+            if path.suffix.casefold() not in AUDIO:
+                yield path, metadata
+
+    total = sum(1 for _ in candidates())
     progress(0, None, total)
 
     with closing(open_db(database)) as db, db:
@@ -57,11 +68,13 @@ def scan(database, label, root, progress, replace=False):
         else:
             db.execute("INSERT INTO drives VALUES (?, ?, ?)",
                        (label, str(root), datetime.now().isoformat(timespec="seconds")))
-        for path, metadata in walk_files(root):
+        overrides = {row["path"]: json.loads(row["fields"]) for row in db.execute("SELECT path, fields FROM metadata_overrides WHERE drive=?", (label,))}
+        for path, metadata in candidates():
             name = path.name
             key, quality, resolution = identify(name)
             relative = str(path.relative_to(root))
-            progress(count, relative, total)
+            progress(processed, relative, total)
+            processed += 1
             suffix = path.suffix.casefold()
             fields = {"Modified": datetime.fromtimestamp(metadata.st_mtime).isoformat(timespec="seconds")}
             artwork = b""
@@ -76,12 +89,20 @@ def scan(database, label, root, progress, replace=False):
                 if suffix in VIDEO:
                     if quality:
                         fields["Resolution source"] = "Video stream" if height else "Filename"
+            for field, value in overrides.get(relative, {}).items():
+                if value:
+                    fields[field] = value
+                else:
+                    fields.pop(field, None)
+            if content_type(relative, str(root), json.dumps(fields, ensure_ascii=False)) == "Music":
+                continue
             batch.append((label, relative, metadata.st_size, key, quality, resolution))
             details.append((label, relative, json.dumps(fields, ensure_ascii=False), artwork or None))
             count += 1
             if len(batch) == 1000:
                 flush(db)
         flush(db)
+        db.execute("DELETE FROM metadata_overrides WHERE drive=? AND NOT EXISTS (SELECT 1 FROM files WHERE files.drive=metadata_overrides.drive AND files.path=metadata_overrides.path)", (label,))
     return count
 
 

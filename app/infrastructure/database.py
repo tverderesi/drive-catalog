@@ -1,13 +1,14 @@
 """SQLite catalog schema and connections."""
 import sqlite3
 from contextlib import closing
-from app.domain.classification import content_type
+from app.domain.classification import content_type, ignored_entry
 
 def open_db(path):
     db = sqlite3.connect(path, timeout=10)
     db.row_factory = sqlite3.Row
     db.create_function("fold", 1, str.casefold, deterministic=True)
     db.create_function("content_type", 3, content_type, deterministic=True)
+    db.create_function("ignored_entry", 3, ignored_entry, deterministic=True)
     db.execute("PRAGMA foreign_keys = ON")
     return db
 
@@ -26,6 +27,10 @@ def initialize(database):
                 PRIMARY KEY (drive, path)
             );
             CREATE INDEX IF NOT EXISTS files_match ON files(match_key);
+            CREATE TABLE IF NOT EXISTS metadata_overrides (
+                drive TEXT REFERENCES drives(label), path TEXT NOT NULL, fields TEXT NOT NULL,
+                PRIMARY KEY (drive, path)
+            );
             CREATE TABLE IF NOT EXISTS file_details (
                 drive TEXT NOT NULL, path TEXT NOT NULL, fields TEXT NOT NULL,
                 artwork BLOB, PRIMARY KEY (drive, path),

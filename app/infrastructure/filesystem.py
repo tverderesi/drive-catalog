@@ -16,14 +16,28 @@ def _same_reservation(path, reservation):
 
 
 def _rename_reserved(source, destination):
-    """Fallback for exFAT and similar filesystems lacking exclusive rename.
-
-    Reserve a previously unused destination exclusively, then replace only that
-    empty reservation using a same-filesystem rename. Never copies or removes
-    the source manually and never overwrites a pre-existing destination.
-    """
+    """Fallback for exFAT and similar filesystems lacking exclusive rename."""
     if os.stat(os.path.dirname(source)).st_dev != os.stat(os.path.dirname(destination)).st_dev:
         raise OSError(errno.EXDEV, 'Cross-volume moves are not supported', str(source))
+    if stat.S_ISDIR(os.lstat(source).st_mode):
+        os.mkdir(destination)
+        reservation = os.lstat(destination)
+        def same_directory():
+            try:
+                info = os.lstat(destination)
+                return (stat.S_ISDIR(info.st_mode) and (info.st_dev, info.st_ino) == (reservation.st_dev, reservation.st_ino)
+                        and not os.listdir(destination))
+            except OSError:
+                return False
+        try:
+            if not same_directory():
+                raise OSError(errno.EEXIST, 'Destination reservation changed', str(destination))
+            os.replace(source, destination)
+        except BaseException:
+            if same_directory():
+                os.rmdir(destination)
+            raise
+        return
     descriptor = os.open(destination, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     try:
         reservation = os.fstat(descriptor)

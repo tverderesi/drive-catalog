@@ -28,9 +28,9 @@ class CatalogTests(unittest.TestCase):
 
     def test_organize_preview_and_apply_without_overwriting(self):
         (self.root / 'movie.mkv').write_bytes(b'video')
-        (self.root / 'song.mp3').write_bytes(b'audio')
-        (self.root / 'Music').mkdir()
-        (self.root / 'Music' / 'song.mp3').write_bytes(b'existing')
+        (self.root / 'duplicate.mkv').write_bytes(b'video')
+        (self.root / 'Movies').mkdir()
+        (self.root / 'Movies' / 'duplicate.mkv').write_bytes(b'existing')
         with patch('app.application.scanner.inspect_media', return_value=({}, 0, b'')):
             scan(self.database, 'test', self.root, lambda *_: None)
         root, moves, skipped = plan_moves(self.database, 'test')
@@ -39,9 +39,9 @@ class CatalogTests(unittest.TestCase):
         self.assertTrue((root / 'movie.mkv').exists())  # preview is read-only
         self.assertEqual(apply_moves(self.database, 'test', root, moves), (1, []))
         self.assertEqual((root / 'Movies' / 'movie.mkv').read_bytes(), b'video')
-        self.assertEqual((root / 'Music' / 'song.mp3').read_bytes(), b'existing')
+        self.assertEqual((root / 'Movies' / 'duplicate.mkv').read_bytes(), b'existing')
         with closing(open_db(self.database)) as db:
-            self.assertEqual(db.execute("SELECT COUNT(*) FROM files WHERE path='Movies/movie.mkv'").fetchone()[0], 1)
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM files WHERE path=?", (str(Path("Movies") / "movie.mkv"),)).fetchone()[0], 1)
 
     def test_new_collision_after_preview_does_not_overwrite(self):
         (self.root / 'movie.mkv').write_bytes(b'video')

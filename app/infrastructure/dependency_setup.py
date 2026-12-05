@@ -27,6 +27,9 @@ def missing_dependencies():
         missing.append('FFmpeg')
     if importlib.util.find_spec('PIL') is None:
         missing.append('Pillow')
+    trash_backend = 'Foundation' if sys.platform == 'darwin' else 'win32com' if sys.platform == 'win32' else None
+    if importlib.util.find_spec('send2trash') is None or (trash_backend and importlib.util.find_spec(trash_backend) is None):
+        missing.append('Send2Trash')
     return missing
 
 
@@ -57,6 +60,22 @@ def install_dependencies(report):
         result = subprocess.run([*command, 'Pillow'], capture_output=True, text=True)
         if result.returncode:
             problems.append('Pillow: ' + (result.stderr or result.stdout)[-800:])
+    if 'Send2Trash' in missing:
+        if getattr(sys, 'frozen', False):
+            problems.append('Trash support is included in the bundle. Reinstall Drive Catalog if it is missing.')
+        else:
+            report('Installing Trash support…')
+            command = [sys.executable, '-m', 'pip', 'install']
+            if sys.prefix == sys.base_prefix:
+                command.append('--user')
+            packages = ['Send2Trash']
+            if sys.platform == 'darwin':
+                packages.append('pyobjc-framework-Cocoa')
+            elif sys.platform == 'win32':
+                packages.append('pywin32')
+            result = subprocess.run([*command, *packages], capture_output=True, text=True)
+            if result.returncode:
+                problems.append('Send2Trash: ' + (result.stderr or result.stdout)[-800:])
     if site.ENABLE_USER_SITE:
         site.addsitedir(site.getusersitepackages())
     importlib.invalidate_caches()

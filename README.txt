@@ -12,7 +12,7 @@ macOS and Linux
   Python needs Tkinter. The python.org macOS installer includes it.
   Alternatively download the native macOS app or Windows executable
   from the Build native bundles GitHub workflow. The bundles include
-  Python, Tkinter and Pillow. FFmpeg is optional.
+  Python, Tkinter, Pillow and native Trash support. FFmpeg is optional.
   Some Linux distributions package it separately (python3-tk on Ubuntu).
 
 Add drive
@@ -25,8 +25,9 @@ Inventory
   Search saved file paths or metadata, including artist, album and title.
   Choose All drives to search
   across your collection. Double-click a row to see the last scanned path.
-  Use File type to filter movies and videos, TV shows, music, pictures,
-  games, software, disc images, or other files. The app uses extensions,
+  Use the library sidebar to filter movies and videos, TV shows, pictures,
+  games, software, disc images, or other files. Music files and named
+  Music/MusicBee folders are ignored during scanning. The app uses extensions,
   episode markers (such as S02E04), and recognizable folder names.
   For example, a .iso in a Games folder appears under Games. A .iso with
   no recognizable folder appears under Disc images. Existing catalogs
@@ -43,7 +44,12 @@ Metadata and artwork
   duration and codecs. Video dimensions take precedence over filename
   resolution tags. Pillow captures additional image details such as
   camera make and model.
-  Double-click an entry to see its saved metadata and artwork.
+  Select an entry to see its saved metadata and artwork in the file
+  inspector. Category-specific columns show TV show, season, episode,
+  and other useful fields. Click a column heading to sort. Use Edit
+  metadata to save catalog-only corrections that survive rescans and
+  organization. Use Move to Trash to remove a selected file after
+  confirming its full path; the app will not permanently delete it.
   Artwork comes from embedded covers or local JPEG, PNG or WebP files.
   Use the media filename with an image extension, poster.jpg for a video
   folder, or cover.jpg or folder.jpg for a music folder. The app saves
@@ -53,12 +59,15 @@ Metadata and artwork
 
 Auto-organize
   Organized view groups catalog entries by category and works offline.
-  To organize physical files, select one connected drive and click
-  Organize files on drive. Review the proposed destinations and approve
-  the moves. For safety only loose, recognized files at the selected root
-  are eligible; existing folders, hidden files, unknown files and companion
-  files remain untouched. Existing destination files are never overwritten.
-  The catalog updates after each successful move; duplicates are never deleted.
+  Select one connected drive and click Organize files on drive. Review
+  the proposed destinations and approve the moves. Recognized loose files
+  and single-category folders are organized. A folder containing exactly
+  one file is flattened; the old folder is removed only if empty. Folders
+  containing multiple files move together, retaining companions. Mixed
+  categories, music, changed files and destination collisions are skipped.
+  The catalog updates after each successful move, and the original path
+  is removed by the move. No existing destination is overwritten.
+  A results screen lists successful, skipped and failed operations.
 
 Duplicate review
   Other files are paired by matching filename. Videos are grouped using

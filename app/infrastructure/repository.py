@@ -10,7 +10,9 @@ class CatalogRepository:
     def summary(self):
         with closing(open_db(self.database)) as db:
             labels = [row[0] for row in db.execute("SELECT label FROM drives ORDER BY label COLLATE NOCASE")]
-            total, size = db.execute("SELECT COUNT(*), COALESCE(SUM(size), 0) FROM files").fetchone()
+            total, size = db.execute("""SELECT COUNT(*), COALESCE(SUM(size), 0) FROM files
+                JOIN drives ON label=files.drive LEFT JOIN file_details USING(drive,path)
+                WHERE NOT ignored_entry(files.path, root, fields)""").fetchone()
         return labels, total, size
 
     def file_details(self, label, relative):
@@ -26,7 +28,7 @@ class CatalogRepository:
         return row[0] if row else None
 
     def search(self, search, drive, category, *, reviewing=False, organized=False):
-        match = """(instr(fold(files.path), ?) > 0 OR instr(fold(COALESCE(fields, '')), ?) > 0)
+        match = """NOT ignored_entry(files.path, root, fields) AND (instr(fold(files.path), ?) > 0 OR instr(fold(COALESCE(fields, '')), ?) > 0)
                    AND (? = '' OR files.drive = ?)
                    AND (? = 'All types' OR content_type(files.path, root, fields) = ?)"""
         source = """FROM files JOIN drives ON label = files.drive
@@ -38,12 +40,14 @@ class CatalogRepository:
                     WITH matching_groups AS (
                         SELECT match_key, MAX(quality) AS best, MIN(quality) AS lowest
                         {source}
+                        WHERE NOT ignored_entry(files.path, root, fields)
                         GROUP BY match_key HAVING COUNT(*) > 1
                             AND MAX(CASE WHEN {match} THEN 1 ELSE 0 END) = 1
                     )
                     SELECT files.*, root, fields, best, lowest FROM files
                     JOIN matching_groups USING(match_key) JOIN drives ON label = files.drive
                     LEFT JOIN file_details ON (file_details.drive, file_details.path) = (files.drive, files.path)
+                    WHERE NOT ignored_entry(files.path, root, fields)
                     ORDER BY match_key, quality DESC, files.drive, files.path LIMIT 2001
                 """, params).fetchall()
             else:
@@ -53,3 +57,27 @@ class CatalogRepository:
                     ORDER BY {order} LIMIT 2001
                 """, params).fetchall()
         return rows
+
+    def update_metadata(self, label, relative, updates):
+        """Save catalog-only edits and preserve them across rescans."""
+        import json
+        from app.domain.metadata import EDITABLE_TAGS
+        if any(key not in EDITABLE_TAGS for key in updates):
+            raise ValueError("Unsupported editable metadata field.")
+        with closing(open_db(self.database)) as db, db:
+            if not db.execute('SELECT 1 FROM files WHERE drive=? AND path=?', (label, relative)).fetchone():
+                raise ValueError('This catalog entry no longer exists.')
+            row = db.execute('SELECT fields FROM file_details WHERE drive=? AND path=?', (label, relative)).fetchone()
+            fields = json.loads(row['fields']) if row else {}
+            row = db.execute('SELECT fields FROM metadata_overrides WHERE drive=? AND path=?', (label, relative)).fetchone()
+            overrides = json.loads(row['fields']) if row else {}
+            overrides.update(updates)
+            for key, value in updates.items():
+                if value:
+                    fields[key] = value
+                else:
+                    fields.pop(key, None)
+            db.execute('''INSERT INTO metadata_overrides(drive, path, fields) VALUES(?, ?, ?)
+                ON CONFLICT(drive, path) DO UPDATE SET fields=excluded.fields''', (label, relative, json.dumps(overrides, ensure_ascii=False)))
+            db.execute('''INSERT INTO file_details(drive, path, fields, artwork) VALUES(?, ?, ?, NULL)
+                ON CONFLICT(drive, path) DO UPDATE SET fields=excluded.fields''', (label, relative, json.dumps(fields, ensure_ascii=False)))

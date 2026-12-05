@@ -11,12 +11,14 @@ PICTURE = {".jpg", ".jpeg", ".png", ".gif", ".webp", ".heic", ".heif", ".avif",
 MEDIA = VIDEO | AUDIO | PICTURE
 # macOS maintains these private service directories on mounted volumes.
 MACOS_VOLUME_SYSTEM_DIRS = frozenset({".spotlight-v100", ".fseventsd", ".trashes", ".temporaryitems", ".documentrevisions-v100"})
+SYSTEM_VOLUME_DIRS = MACOS_VOLUME_SYSTEM_DIRS | {"$recycle.bin", "system volume information"}
 GAME = {".nes", ".sfc", ".smc", ".gb", ".gbc", ".gba", ".nds", ".3ds",
         ".n64", ".z64", ".v64", ".gcm", ".wbfs", ".xci", ".nsp"}
 SOFTWARE = {".exe", ".msi", ".msix", ".appimage", ".deb", ".rpm",
             ".dmg", ".pkg", ".apk", ".appx"}
 CATEGORIES = ("All types", "Movies & videos", "TV shows", "Music", "Pictures",
               "Games", "Software", "Disc images", "Other")
+LIBRARY_CATEGORIES = tuple(category for category in CATEGORIES if category != "Music")
 ORGANIZE_FOLDERS = dict(zip(CATEGORIES[1:], ("Movies", "TV Shows", "Music", "Pictures", "Games", "Software", "Disc Images", "Other")))
 TV_FOLDERS = {"tv", "tv shows", "tv series", "television", "series"}
 GAME_FOLDERS = {"games", "video games", "roms", "steamapps", "gog games"}
@@ -79,6 +81,9 @@ CLASSIFICATION_RULES = (video_category, extension_category, folder_category, ins
 
 
 def content_type(path, root="", fields=None):
+    tags = json.loads(fields) if fields else {}
+    if tags.get("Category") in CATEGORIES[1:]:
+        return tags["Category"]
     # Relative paths from both Windows and POSIX catalogs may appear here.
     parts = path.replace("\\", "/").split("/")
     folders = [normalized(part) for part in root.replace("\\", "/").split("/") if part]
@@ -89,6 +94,26 @@ def content_type(path, root="", fields=None):
         if category is not None:
             return category
     return "Other"
+
+
+def is_system_artifact(name):
+    return name.startswith('._') or name.casefold() == '.ds_store'
+
+
+def ignored_music(path, root="", fields=None):
+    """MusicBee owns music collections; hide them from Drive Catalog."""
+    relative = path.replace("\\", "/").split("/")
+    root_folder = root.replace("\\", "/").rstrip("/").split("/")[-1]
+    folders = [root_folder, *relative[:-1]]
+    return (Path(relative[-1]).suffix.casefold() in AUDIO
+            or any(folder.casefold() in {"music", "musicbee"} for folder in folders)
+            or content_type(path, root, fields) == "Music")
+
+
+def ignored_entry(path, root="", fields=None):
+    parts = path.replace("\\", "/").split("/")
+    return (any(part.casefold() in SYSTEM_VOLUME_DIRS for part in parts[:-1])
+            or is_system_artifact(parts[-1]) or ignored_music(path, root, fields))
 
 
 def identify(name):
