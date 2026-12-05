@@ -16,4 +16,18 @@ Drive Catalog indexes external drives so you can find files, browse media metada
 
 Run the app where your external drives are connected. You’ll need Python 3.10 or newer with Tkinter. Use `py drive_catalog.py` on Windows or `python3 drive_catalog.py` on macOS and Linux. Select **Add drive** and choose the drive’s root folder.
 
-FFmpeg enables media metadata and local artwork previews. Pillow adds image details such as camera make and model. See the [full setup and usage guide](README.txt).
+Use **Install media tools** to set up optional FFmpeg and Pillow support. The scan shows a percentage, count, and current path. **Organized view** groups catalog files offline; **Organize files on drive** previews optional non-overwriting moves of loose files. See the [full setup and usage guide](README.txt).
+
+## Architecture
+
+A small layered desktop application keeps responsibilities separate without adding a web server or framework:
+
+- `drive_catalog.py`: Tkinter presentation and controller, background job coordination
+- `catalog_types.py`: classification and duplicate matching rules
+- `catalog_data.py`: SQLite schema and connection helpers
+- `catalog_scanner.py`: file traversal and transactional scanning
+- `catalog_organizer.py`: read-only move planning and explicit, no-overwrite execution
+- `media_metadata.py`: FFmpeg/Pillow adapters
+- `dependency_setup.py`: optional dependency checks and installation
+
+Run the core regression tests with `python3 -m unittest -v test_catalog`.

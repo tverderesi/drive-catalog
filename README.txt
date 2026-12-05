@@ -14,8 +14,9 @@ macOS and Linux
 
 Add drive
   Give the drive a label you can recognize, then choose its root folder.
-  Scan one drive at a time. The status area displays the current file
-  and the number of files processed. Unplug it after the scan completes.
+  Scan one drive at a time. The status area displays the current file,
+  progress percentage, and the number of files processed. The app counts
+  files before scanning; the estimate may change if the drive changes. Unplug it after the scan completes.
 
 Inventory
   Search saved file paths or metadata, including artist, album and title.
@@ -29,11 +30,15 @@ Inventory
   gain these filters without rescanning.
 
 Metadata and artwork
-  Install FFmpeg and make ffprobe and ffmpeg available on your PATH.
+  Drive Catalog checks for FFmpeg and Pillow on startup. Click Install
+  media tools to install missing dependencies (FFmpeg via Homebrew on
+  macOS, Pillow via Python pip). If Homebrew is unavailable, install
+  FFmpeg through your system package manager and make ffprobe and ffmpeg
+  available on PATH. The catalog still works without either tool.
   During a scan, the app reads available media tags, stream dimensions,
   duration and codecs. Video dimensions take precedence over filename
-  resolution tags. Install Pillow (python -m pip install Pillow) to
-  capture additional image details such as camera make and model.
+  resolution tags. Pillow captures additional image details such as
+  camera make and model.
   Double-click an entry to see its saved metadata and artwork.
   Artwork comes from embedded covers or local JPEG, PNG or WebP files.
   Use the media filename with an image extension, poster.jpg for a video
@@ -41,6 +46,15 @@ Metadata and artwork
   a small offline preview. There is no online artwork lookup.
   If a tool or metadata is unavailable, the scan still saves the
   inventory. Rescan an existing drive to collect metadata and artwork.
+
+Auto-organize
+  Organized view groups catalog entries by category and works offline.
+  To organize physical files, select one connected drive and click
+  Organize files on drive. Review the proposed destinations and approve
+  the moves. For safety only loose, recognized files at the selected root
+  are eligible; existing folders, hidden files, unknown files and companion
+  files remain untouched. Existing destination files are never overwritten.
+  The catalog updates after each successful move; duplicates are never deleted.
 
 Duplicate review
   Other files are paired by matching filename. Videos are grouped using

@@ -1,201 +1,17 @@
-"""Offline external-drive inventory and duplicate review."""
+"""GUI entry point for Drive Catalog."""
 import json
-import os
 import queue
-import re
-import shutil
 import sqlite3
-import stat
 import threading
-import unicodedata
 from contextlib import closing
-from datetime import datetime
 from pathlib import Path
 import tkinter as tk
 from tkinter import filedialog, messagebox, simpledialog, ttk
-from media_metadata import inspect_media, thumbnail
-
-VIDEO = {".mkv", ".mp4", ".avi", ".mov", ".m4v", ".wmv", ".webm", ".mpg", ".mpeg", ".ts"}
-AUDIO = {".mp3", ".flac", ".wav", ".aac", ".m4a", ".aiff", ".aif", ".ogg", ".opus", ".wma", ".alac"}
-PICTURE = {".jpg", ".jpeg", ".png", ".gif", ".webp", ".heic", ".heif", ".avif",
-           ".bmp", ".tiff", ".tif", ".dng", ".cr2", ".cr3", ".nef", ".arw", ".raf", ".svg"}
-MEDIA = VIDEO | AUDIO | PICTURE
-# macOS maintains these private service directories on mounted volumes.
-MACOS_VOLUME_SYSTEM_DIRS = frozenset({".spotlight-v100", ".fseventsd", ".trashes", ".temporaryitems", ".documentrevisions-v100"})
-GAME = {".nes", ".sfc", ".smc", ".gb", ".gbc", ".gba", ".nds", ".3ds",
-        ".n64", ".z64", ".v64", ".gcm", ".wbfs", ".xci", ".nsp"}
-SOFTWARE = {".exe", ".msi", ".msix", ".appimage", ".deb", ".rpm",
-            ".dmg", ".pkg", ".apk", ".appx"}
-CATEGORIES = ("All types", "Movies & videos", "TV shows", "Music", "Pictures",
-              "Games", "Software", "Disc images", "Other")
-TV_FOLDERS = {"tv", "tv shows", "tv series", "television", "series"}
-GAME_FOLDERS = {"games", "video games", "roms", "steamapps", "gog games"}
-SOFTWARE_FOLDERS = {"software", "applications", "apps", "installers"}
-QUALITY = {"8k": 4320, "4320p": 4320, "4k": 2160, "2160p": 2160,
-           "1440p": 1440, "1080p": 1080, "1080i": 1080, "720p": 720,
-           "576p": 576, "480p": 480}
-RELEASE = re.compile(r"\b(?:" + "|".join(QUALITY) + r"|uhd|blu[ -]?ray|bdrip|remux|web[ -]?(?:dl|rip)|hdtv|x26[45]|hevc|av1)\b")
-RESOLUTION = re.compile(r"\b(?:" + "|".join(QUALITY) + r")\b")
-EDITION = re.compile(r"\b(?:extended|directors? cut|theatrical|unrated|uncut|criterion|remastered|final cut|special edition)\b")
-EPISODE = re.compile(r"\b(?:s\d{1,2}\s*e\d{1,3}|\d{1,2}x\d{1,3})")
-YEAR = re.compile(r"(?<= )(?:19\d{2}|20\d{2})(?=$| )")
-
-
-def normalized(value):
-    return " ".join(re.findall(r"[^\W_]+", unicodedata.normalize("NFKC", value).casefold()))
-
-
-def content_type(path, root="", fields=None):
-    # Relative paths from both Windows and POSIX catalogs may appear here.
-    parts = path.replace("\\", "/").split("/")
-    folders = [normalized(part) for part in root.replace("\\", "/").split("/") if part]
-    folders = folders[-1:] + [normalized(part) for part in parts[:-1]]
-    name = Path(parts[-1])
-    suffix = name.suffix.casefold()
-    if suffix in VIDEO:
-        tags = json.loads(fields) if fields else {}
-        if tags.get("Show") or (tags.get("Season") and tags.get("Episode")):
-            return "TV shows"
-        if tags.get("Audio codec") and not tags.get("Video codec"):
-            return "Music"
-        is_episode = EPISODE.search(normalized(name.stem))
-        is_tv_folder = any(folder in TV_FOLDERS or re.fullmatch(r"season \d+", folder)
-                           for folder in folders)
-        return "TV shows" if is_episode or is_tv_folder else "Movies & videos"
-    if suffix in AUDIO:
-        return "Music"
-    if suffix in PICTURE:
-        return "Pictures"
-    if suffix in GAME:
-        return "Games"
-    for folder in reversed(folders):
-        if folder in GAME_FOLDERS:
-            return "Games"
-        if folder in SOFTWARE_FOLDERS:
-            return "Software"
-    if suffix in SOFTWARE:
-        return "Software"
-    if suffix in {".iso", ".img", ".bin", ".cue", ".chd"}:
-        return "Disc images"
-    return "Other"
-
-
-def identify(name):
-    path = Path(name)
-    if path.suffix.casefold() not in VIDEO:
-        return "file:" + unicodedata.normalize("NFKC", name).casefold(), 0, "—"
-    stem = normalized(path.stem)
-    resolution = RESOLUTION.search(stem)
-    release = RELEASE.search(stem)
-    title = stem[:release.start()].strip() if release and release.start() else stem
-    years = list(YEAR.finditer(title))
-    if years and not EPISODE.search(title):
-        year = years[-1]
-        if year.end() == len(title) or EDITION.search(title[year.end():]):
-            title = title[:year.end()]
-    editions = sorted(set(EDITION.findall(stem)))
-    kind = "episode:" if EPISODE.search(stem) else "video:"
-    return kind + (title or stem) + "|" + ",".join(editions), (
-        QUALITY[resolution[0]] if resolution else 0
-    ), (resolution[0].upper() if resolution else "Unknown")
-
-
-def open_db(path):
-    db = sqlite3.connect(path, timeout=10)
-    db.row_factory = sqlite3.Row
-    db.create_function("fold", 1, str.casefold, deterministic=True)
-    db.create_function("content_type", 3, content_type, deterministic=True)
-    db.execute("PRAGMA foreign_keys = ON")
-    return db
-
-
-def scan(database, label, root, progress, replace=False):
-    if not root.is_dir():
-        raise OSError(f"Folder unavailable: {root}")
-    batch = []
-    details = []
-    count = 0
-    ffprobe = shutil.which("ffprobe")
-    ffmpeg = shutil.which("ffmpeg")
-    thumbnail.cache_clear()
-
-    def flush(db):
-        db.executemany("INSERT INTO files VALUES (?, ?, ?, ?, ?, ?)", batch)
-        db.executemany("INSERT INTO file_details VALUES (?, ?, ?, ?)", details)
-        batch.clear()
-        details.clear()
-
-    def fail(error):
-        raise error
-
-    with closing(open_db(database)) as db, db:
-        if replace:
-            changed = db.execute("UPDATE drives SET root=?, scanned=? WHERE label=?",
-                                 (str(root), datetime.now().isoformat(timespec="seconds"), label))
-            if not changed.rowcount:
-                raise ValueError("The selected catalog entry no longer exists.")
-            db.execute("DELETE FROM files WHERE drive=?", (label,))
-        else:
-            db.execute("INSERT INTO drives VALUES (?, ?, ?)",
-                       (label, str(root), datetime.now().isoformat(timespec="seconds")))
-        for directory, folders, files in os.walk(root, onerror=fail):
-            base = Path(directory)
-            folders[:] = [name for name in folders
-                          if not (base == root and name.casefold() in MACOS_VOLUME_SYSTEM_DIRS)
-                          and not (base / name).is_symlink()
-                          and not getattr(base / name, "is_junction", lambda: False)()]
-            for name in files:
-                path = base / name
-                metadata = path.lstat()
-                if not stat.S_ISREG(metadata.st_mode):
-                    continue
-                key, quality, resolution = identify(name)
-                relative = str(path.relative_to(root))
-                progress(count, relative)
-                suffix = path.suffix.casefold()
-                fields = {"Modified": datetime.fromtimestamp(metadata.st_mtime).isoformat(timespec="seconds")}
-                artwork = b""
-                if suffix in MEDIA:
-                    media, height, artwork = inspect_media(
-                        path, ffprobe, ffmpeg, picture=suffix in PICTURE, audio=suffix in AUDIO
-                    )
-                    fields.update(media)
-                    if height:
-                        quality = height
-                        resolution = fields["Dimensions"]
-                    if suffix in VIDEO:
-                        if quality:
-                            fields["Resolution source"] = "Video stream" if height else "Filename"
-                batch.append((label, relative, metadata.st_size, key, quality, resolution))
-                details.append((label, relative, json.dumps(fields, ensure_ascii=False), artwork or None))
-                count += 1
-                if len(batch) == 1000:
-                    flush(db)
-        flush(db)
-    return count
-
-
-def initialize(database):
-    database.parent.mkdir(parents=True, exist_ok=True)
-    with closing(open_db(database)) as db:
-        db.executescript("""
-            PRAGMA journal_mode = WAL;
-            CREATE TABLE IF NOT EXISTS drives (
-                label TEXT PRIMARY KEY, root TEXT NOT NULL, scanned TEXT NOT NULL
-            );
-            CREATE TABLE IF NOT EXISTS files (
-                drive TEXT REFERENCES drives(label), path TEXT, size INTEGER,
-                match_key TEXT, quality INTEGER, resolution TEXT,
-                PRIMARY KEY (drive, path)
-            );
-            CREATE INDEX IF NOT EXISTS files_match ON files(match_key);
-            CREATE TABLE IF NOT EXISTS file_details (
-                drive TEXT NOT NULL, path TEXT NOT NULL, fields TEXT NOT NULL,
-                artwork BLOB, PRIMARY KEY (drive, path),
-                FOREIGN KEY (drive, path) REFERENCES files(drive, path) ON DELETE CASCADE
-            );
-        """)
-
+from catalog_types import CATEGORIES, content_type
+from catalog_data import initialize, open_db
+from catalog_scanner import scan
+from catalog_organizer import plan_moves, apply_moves
+from dependency_setup import missing_dependencies, install_dependencies
 
 def display_size(size):
     amount = float(size)
@@ -212,6 +28,7 @@ class Catalog:
         self.events = queue.Queue()
         self.progress_lock = threading.Lock()
         self.latest_progress = None
+        self.organizing = False
         self.busy = False
         self.search_timer = None
         window.title("Drive Catalog")
@@ -247,6 +64,11 @@ class Catalog:
         self.category.current(0)
         self.category.pack(side="left")
         self.category.bind("<<ComboboxSelected>>", lambda _: self.refresh())
+        self.organize = ttk.Button(filters, text="Organize files on drive…", command=self.organize_drive)
+        self.organize.pack(side="right")
+        self.dependencies = ttk.Button(filters, command=self.install_media_tools)
+        self.dependencies.pack(side="right", padx=8)
+        self.update_dependency_button()
         self.tabs = ttk.Notebook(main)
         self.tabs.pack(fill="both", expand=True, pady=(14, 8))
         self.catalog = self.table("Inventory", [
@@ -255,9 +77,14 @@ class Catalog:
         self.matches = self.table("Duplicate review", [
             ("Likely match", 290), ("Drive", 110), ("Path on drive", 320),
             ("Resolution", 85), ("Size", 85), ("Review", 150)])
+        self.organized = self.table("Organized view", [("Category", 150), ("Drive", 120), ("Path on drive", 530), ("Resolution", 90), ("Size", 85)])
         self.tabs.bind("<<NotebookTabChanged>>", lambda _: self.refresh())
+        self.scan_progress = ttk.Progressbar(main, maximum=100, mode="determinate")
+        self.scan_progress.pack(fill="x", pady=(0, 5))
+        self.scan_progress.pack_forget()
         self.status = tk.StringVar()
-        ttk.Label(main, textvariable=self.status, wraplength=1040).pack(anchor="w")
+        self.status_label = ttk.Label(main, textvariable=self.status, wraplength=1040)
+        self.status_label.pack(anchor="w")
         self.load_drives()
         self.refresh()
 
@@ -336,8 +163,11 @@ class Catalog:
         self.rescan.configure(state="normal" if selected != "All drives" and not self.busy else "disabled")
         search = self.search.get().strip().casefold()
         drive = "" if selected == "All drives" else selected
-        reviewing = self.tabs.index("current") == 1
-        table = self.matches if reviewing else self.catalog
+        self.organize.configure(state="normal" if selected != "All drives" and not self.busy else "disabled")
+        tab = self.tabs.index("current")
+        reviewing = tab == 1
+        organized = tab == 2
+        table = self.matches if reviewing else self.organized if organized else self.catalog
         table.delete(*table.get_children())
         table.entries.clear()
         category = self.category.get()
@@ -362,14 +192,15 @@ class Catalog:
                     ORDER BY match_key, quality DESC, files.drive, files.path LIMIT 2001
                 """, params).fetchall()
             else:
+                order = "content_type(files.path, root, fields), files.drive, files.path" if organized else "files.drive, files.path"
                 rows = db.execute(f"""
                     SELECT files.*, root, fields {source} WHERE {match}
-                    ORDER BY files.drive, files.path LIMIT 2001
+                    ORDER BY {order} LIMIT 2001
                 """, params).fetchall()
         for row in rows[:2000]:
             entry = (row["drive"], row["path"], content_type(row["path"], row["root"], row["fields"]),
                      row["resolution"], display_size(row["size"]))
-            values = entry
+            values = (entry[2], entry[0], entry[1], entry[3], entry[4]) if organized else entry
             if reviewing:
                 key = row["match_key"].split(":", 1)[1].replace("|", " ").strip()
                 hint = "Compare copies"
@@ -384,11 +215,135 @@ class Catalog:
         if not self.busy:
             if reviewing:
                 status = "Filename matches only. Check editions, audio, subtitles and playback before removing a copy."
+            elif organized:
+                status = "Grouped by category — no files are moved. Available offline."
             else:
                 status = "Double-click a file to see its saved location. Drive catalogs stay available offline."
             if len(rows) > 2000:
                 status = "Showing the first 2,000 rows. Narrow the search for more. " + status
             self.status.set(status)
+
+    def update_dependency_button(self):
+        missing = missing_dependencies()
+        text = 'Install media tools…' if missing else 'Media tools installed ✓'
+        self.dependencies.configure(text=text, state='normal' if missing and not self.busy else 'disabled')
+
+    def install_media_tools(self):
+        missing = missing_dependencies()
+        if not missing or not messagebox.askyesno('Install media tools',
+                'Install ' + ', '.join(missing) + '? This may download software.', parent=self.window):
+            return
+        self.busy = True
+        self.add.configure(state='disabled')
+        self.refresh()
+        self.update_dependency_button()
+        self.status.set('Preparing media tools…')
+        events = queue.Queue()
+
+        def run():
+            try:
+                problems = install_dependencies(lambda text: events.put(('status', text)))
+            except Exception as error:
+                problems = [str(error)]
+            events.put(('done', problems))
+
+        def poll():
+            while not events.empty():
+                kind, value = events.get_nowait()
+                if kind == 'status':
+                    self.status.set(value)
+                else:
+                    self.busy = False
+                    self.add.configure(state='normal')
+                    self.refresh()
+                    self.update_dependency_button()
+                    missing_now = missing_dependencies()
+                    if value or missing_now:
+                        messagebox.showwarning('Media setup', '\n'.join(value) or 'Restart Drive Catalog to detect newly installed tools.', parent=self.window)
+                    else:
+                        messagebox.showinfo('Media setup', 'Media tools installed. Rescan to collect metadata and artwork.', parent=self.window)
+                    return
+            self.window.after(100, poll)
+
+        threading.Thread(target=run, daemon=True).start()
+        self.window.after(100, poll)
+
+    def organize_drive(self):
+        label = self.drive.get()
+        try:
+            root, moves, skipped = plan_moves(self.database, label)
+        except (OSError, ValueError, sqlite3.Error) as error:
+            messagebox.showerror('Cannot organize', str(error), parent=self.window)
+            return
+        panel = tk.Toplevel(self.window)
+        panel.title('Preview file organization')
+        panel.geometry('920x530')
+        panel.transient(self.window)
+        panel.grab_set()
+        area = ttk.Frame(panel, padding=14)
+        area.pack(fill='both', expand=True)
+        ttk.Label(area, text=f'{label} — {len(moves):,} proposed moves, {len(skipped):,} conflicts or companions skipped', wraplength=850).pack(anchor='w')
+        ttk.Label(area, text='Only loose, recognized files at the drive root are moved. Existing folders and companion files are left untouched. Nothing is overwritten or deleted, including duplicates.', wraplength=850).pack(anchor='w', pady=8)
+        list_area = ttk.Frame(area)
+        list_area.pack(fill='both', expand=True)
+        table = ttk.Treeview(list_area, columns=('source', 'destination'), show='headings')
+        for column, title in [('source', 'Source'), ('destination', 'Proposed destination / reason skipped')]:
+            table.heading(column, text=title)
+            table.column(column, width=410)
+        scroll = ttk.Scrollbar(list_area, command=table.yview)
+        table.configure(yscrollcommand=scroll.set)
+        scroll.pack(side='right', fill='y')
+        table.pack(side='left', fill='both', expand=True)
+        for move in moves:
+            table.insert('', 'end', values=(move.source, move.destination))
+        for source, reason in skipped:
+            table.insert('', 'end', values=(source, 'SKIPPED: ' + reason))
+        buttons = ttk.Frame(area)
+        buttons.pack(fill='x', pady=(8, 0))
+        ttk.Button(buttons, text='Cancel', command=panel.destroy).pack(side='right')
+
+        def confirm():
+            if not messagebox.askyesno('Move files on disk?', f'Move {len(moves):,} files on {root}? Existing paths will change. This action never overwrites files.', parent=panel):
+                return
+            panel.destroy()
+            self.organizing = True
+            self.busy = True
+            self.add.configure(state='disabled')
+            self.refresh()
+            self.update_dependency_button()
+            self.status.set('Organizing files…')
+            events = queue.Queue()
+
+            def run():
+                try:
+                    result = apply_moves(self.database, label, root, moves, lambda count, path: events.put(('progress', (count, path))))
+                except Exception as error:
+                    result = (0, [('Organization stopped', str(error))])
+                events.put(('done', result))
+
+            def poll():
+                while not events.empty():
+                    kind, value = events.get_nowait()
+                    if kind == 'progress':
+                        count, path = value
+                        self.status.set(f'Organizing {label}… {count:,} / {len(moves):,} moved\nCurrent file: {path}')
+                    else:
+                        moved, failures = value
+                        self.busy = self.organizing = False
+                        self.add.configure(state='normal')
+                        self.load_drives(label)
+                        self.refresh()
+                        self.update_dependency_button()
+                        self.status.set(f'Organization complete: {moved:,} moved, {len(failures):,} failed, {len(skipped):,} skipped.')
+                        if failures:
+                            messagebox.showwarning('Some files were not moved', '\n'.join(f'{path}: {reason}' for path, reason in failures[:10]), parent=self.window)
+                        return
+                self.window.after(100, poll)
+
+            threading.Thread(target=run, daemon=True).start()
+            self.window.after(100, poll)
+
+        ttk.Button(buttons, text=f'Move {len(moves):,} files…', command=confirm, state='normal' if moves else 'disabled').pack(side='right', padx=8)
 
     def add_drive(self):
         label = simpledialog.askstring("Add drive", "Name this drive so you can identify it later.",
@@ -424,14 +379,19 @@ class Catalog:
         self.busy = True
         self.add.configure(state="disabled")
         self.rescan.configure(state="disabled")
-        self.status.set(f"Scanning {label}…")
+        self.organize.configure(state="disabled")
+        self.update_dependency_button()
+        self.scan_progress.configure(mode="indeterminate")
+        self.scan_progress.pack(fill="x", before=self.status_label, pady=(0, 5))
+        self.scan_progress.start(12)
+        self.status.set(f"Counting files on {label}…")
         with self.progress_lock:
             self.latest_progress = None
 
-        def report_progress(count, relative):
+        def report_progress(count, relative, total):
             # Coalesce fast scans to one update per UI poll, without queuing every file.
             with self.progress_lock:
-                self.latest_progress = count, relative
+                self.latest_progress = count, relative, total
 
         def run():
             try:
@@ -449,16 +409,23 @@ class Catalog:
             latest = self.latest_progress
             self.latest_progress = None
         if latest is not None:
-            count, relative = latest
-            self.status.set(f"Scanning {label}… {count:,} files processed\nCurrent file: {relative}")
+            count, relative, total = latest
+            if total is not None:
+                self.scan_progress.stop()
+                percent = min(99, int(100 * count / total)) if total else 0
+                self.scan_progress.configure(mode="determinate", value=percent)
+                self.status.set(f"Scanning {label}… {percent}% • {count:,} / {total:,} files processed\nCurrent file: {relative or 'Starting scan…'}")
         while not self.events.empty():
             event, value = self.events.get_nowait()
             self.busy = False
+            self.scan_progress.stop()
+            self.scan_progress.pack_forget()
             self.add.configure(state="normal")
+            self.update_dependency_button()
             if event == "complete":
                 self.load_drives(label)
                 self.refresh()
-                self.status.set(f"Scanned {value:,} files on {label}. Select All drives to search the entire catalog.")
+                self.status.set(f"100% — Scanned {value:,} files on {label}. Select All drives to search the entire catalog.")
             else:
                 self.refresh()
                 self.status.set(f"Scan stopped on {label}. The previous catalog was preserved.")
@@ -468,6 +435,9 @@ class Catalog:
         self.window.after(100, self.poll, label)
 
     def close(self):
+        if self.organizing:
+            messagebox.showinfo("Organization in progress", "Wait for the file moves to finish before quitting.", parent=self.window)
+            return
         if self.busy and not messagebox.askyesno(
             "Scan in progress", "Quit and discard the unfinished scan?", parent=self.window
         ):
