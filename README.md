@@ -36,7 +36,7 @@ Lookups are opt-in. Nothing is automatically matched, overwritten, or downloaded
 
 ## Downloads / native builds
 
-The [Build native bundles workflow](https://github.com/tverderesi/drive-catalog/actions/workflows/build-bundles.yml) builds and tests standalone apps for Apple Silicon Macs, Intel Macs and 64-bit Windows. Download the artifact for your operating system from a successful workflow run. The macOS archive contains `Drive Catalog.app`; extract it before opening. The Windows artifact contains `Drive-Catalog-Windows-x64.exe`. Python, Tk, Pillow and native Trash support are bundled; FFmpeg remains optional and can be installed through the in-app media tools button. These are unsigned development builds, not notarized or signed installers.
+The [Build native bundles workflow](https://github.com/tverderesi/drive-catalog/actions/workflows/build-bundles.yml) builds and tests standalone apps for Apple Silicon Macs, Intel Macs and 64-bit Windows. Download the standalone bundle for your platform from [GitHub Releases](https://github.com/tverderesi/drive-catalog/releases). For untagged test builds, use the artifact from a successful workflow run. The macOS archive contains `Drive Catalog.app`; extract it before opening. The Windows artifact contains `Drive-Catalog-Windows-x64.exe`. Python, Tk, Pillow and native Trash support are bundled; FFmpeg remains optional and can be installed through the in-app media tools button. These are unsigned development builds, not notarized or signed installers.
 
 To build locally on macOS or Windows using Python 3.15:
 
@@ -46,6 +46,20 @@ python packaging/build.py
 ```
 
 The native package is generated under `dist/`. The build runs a startup smoke test against a temporary catalog so it does not touch a real catalog.
+
+
+### Publish a new version
+
+After merging the desired changes to `main`, push a new version tag from that history. Use `vMAJOR.MINOR.PATCH` for a stable release or a suffix such as `-preview.1` for a prerelease. For example:
+
+```sh
+git switch main
+git pull --ff-only
+git tag v0.1.1
+git push origin v0.1.1
+```
+
+GitHub Actions runs the same native tests and smoke builds as a pull request. It publishes the three direct downloads and `SHA256SUMS.txt` only after all builds succeed and the full asset set is verified. Prereleases are not marked latest. The release job refuses existing releases or drafts instead of overwriting them. If publishing fails after draft creation, inspect the draft and complete it manually only after verifying its assets, or use a new tag. Builds from branches and pull requests never publish. A maintainer can restrict creation of `v*` tags to authorized release managers in the repository’s rulesets.
 
 ## Architecture
 
