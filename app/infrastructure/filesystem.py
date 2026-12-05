@@ -1,11 +1,45 @@
 """Platform-specific, non-overwriting filesystem operations."""
 import ctypes
+import errno
 import os
+import stat
 import sys
 
 
+def _same_reservation(path, reservation):
+    try:
+        info = os.lstat(path)
+    except FileNotFoundError:
+        return False
+    return (stat.S_ISREG(info.st_mode) and info.st_size == 0
+            and (info.st_dev, info.st_ino) == (reservation.st_dev, reservation.st_ino))
+
+
+def _rename_reserved(source, destination):
+    """Fallback for exFAT and similar filesystems lacking exclusive rename.
+
+    Reserve a previously unused destination exclusively, then replace only that
+    empty reservation using a same-filesystem rename. Never copies or removes
+    the source manually and never overwrites a pre-existing destination.
+    """
+    if os.stat(os.path.dirname(source)).st_dev != os.stat(os.path.dirname(destination)).st_dev:
+        raise OSError(errno.EXDEV, 'Cross-volume moves are not supported', str(source))
+    descriptor = os.open(destination, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    try:
+        reservation = os.fstat(descriptor)
+        if not _same_reservation(destination, reservation):
+            raise OSError(errno.EEXIST, 'Destination reservation changed', str(destination))
+        os.replace(source, destination)
+    except BaseException:
+        if _same_reservation(destination, os.fstat(descriptor)):
+            os.unlink(destination)
+        raise
+    finally:
+        os.close(descriptor)
+
+
 def rename_exclusive(source, destination):
-    """Atomic same-volume rename with explicit no-replace semantics."""
+    """Rename on one volume, rejecting an occupied destination."""
     if os.name == 'nt':
         os.rename(source, destination)
         return
@@ -15,7 +49,9 @@ def rename_exclusive(source, destination):
     elif sys.platform.startswith('linux') and hasattr(libc, 'renameat2'):
         result = libc.renameat2(-100, os.fsencode(source), -100, os.fsencode(destination), 1)
     else:
-        raise OSError('Safe non-overwriting moves are not supported on this platform.')
+        return _rename_reserved(source, destination)
     if result:
-        errno = ctypes.get_errno()
-        raise OSError(errno, os.strerror(errno), str(source))
+        code = ctypes.get_errno()
+        if code in {errno.ENOTSUP, errno.EOPNOTSUPP, errno.ENOSYS}:
+            return _rename_reserved(source, destination)
+        raise OSError(code, os.strerror(code), str(source))
