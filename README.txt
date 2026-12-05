@@ -14,7 +14,8 @@ macOS and Linux
 
 Add drive
   Give the drive a label you can recognize, then choose its root folder.
-  Scan one drive at a time. Unplug it after the scan completes.
+  Scan one drive at a time. The status area displays the current file
+  and the number of files processed. Unplug it after the scan completes.
 
 Inventory
   Search saved file paths or metadata, including artist, album and title.

@@ -151,6 +151,7 @@ def scan(database, label, root, progress, replace=False):
                     continue
                 key, quality, resolution = identify(name)
                 relative = str(path.relative_to(root))
+                progress(count, relative)
                 suffix = path.suffix.casefold()
                 fields = {"Modified": datetime.fromtimestamp(metadata.st_mtime).isoformat(timespec="seconds")}
                 artwork = b""
@@ -170,7 +171,6 @@ def scan(database, label, root, progress, replace=False):
                 count += 1
                 if len(batch) == 1000:
                     flush(db)
-                    progress(count)
         flush(db)
     return count
 
@@ -210,6 +210,8 @@ class Catalog:
         self.window = window
         self.database = database
         self.events = queue.Queue()
+        self.progress_lock = threading.Lock()
+        self.latest_progress = None
         self.busy = False
         self.search_timer = None
         window.title("Drive Catalog")
@@ -423,10 +425,17 @@ class Catalog:
         self.add.configure(state="disabled")
         self.rescan.configure(state="disabled")
         self.status.set(f"Scanning {label}…")
+        with self.progress_lock:
+            self.latest_progress = None
+
+        def report_progress(count, relative):
+            # Coalesce fast scans to one update per UI poll, without queuing every file.
+            with self.progress_lock:
+                self.latest_progress = count, relative
 
         def run():
             try:
-                count = scan(self.database, label, root, lambda n: self.events.put(("progress", n)), replace)
+                count = scan(self.database, label, root, report_progress, replace)
             except (OSError, ValueError, sqlite3.Error) as error:
                 self.events.put(("error", str(error)))
             else:
@@ -436,11 +445,14 @@ class Catalog:
         self.window.after(100, self.poll, label)
 
     def poll(self, label):
+        with self.progress_lock:
+            latest = self.latest_progress
+            self.latest_progress = None
+        if latest is not None:
+            count, relative = latest
+            self.status.set(f"Scanning {label}… {count:,} files processed\nCurrent file: {relative}")
         while not self.events.empty():
             event, value = self.events.get_nowait()
-            if event == "progress":
-                self.status.set(f"Scanning {label}… {value:,} files")
-                continue
             self.busy = False
             self.add.configure(state="normal")
             if event == "complete":
@@ -449,6 +461,7 @@ class Catalog:
                 self.status.set(f"Scanned {value:,} files on {label}. Select All drives to search the entire catalog.")
             else:
                 self.refresh()
+                self.status.set(f"Scan stopped on {label}. The previous catalog was preserved.")
                 messagebox.showerror("Scan stopped", f"{value}\n\nThe previous catalog was preserved.",
                                      parent=self.window)
             return
