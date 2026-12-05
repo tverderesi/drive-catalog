@@ -53,7 +53,7 @@ Metadata and artwork
   Artwork comes from embedded covers or local JPEG, PNG or WebP files.
   Use the media filename with an image extension, poster.jpg for a video
   folder, or cover.jpg or folder.jpg for a music folder. The app saves
-  a small offline preview. There is no online artwork lookup.
+  a small offline preview. Use Look up online to fetch poster artwork from a search result.
   If a tool or metadata is unavailable, the scan still saves the
   inventory. Rescan an existing drive to collect metadata and artwork.
 
