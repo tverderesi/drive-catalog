@@ -15,7 +15,7 @@ IMAGE_SUFFIXES = (".jpg", ".jpeg", ".png", ".webp")
 
 def run_tool(command):
     try:
-        return subprocess.run(command, capture_output=True, check=True, timeout=8).stdout
+        return subprocess.run(command, capture_output=True, check=True, timeout=8, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
     except (OSError, subprocess.SubprocessError):
         return b""
 

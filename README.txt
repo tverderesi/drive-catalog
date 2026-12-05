@@ -10,6 +10,9 @@ Windows
 macOS and Linux
   Open a terminal in this folder and run: python3 drive_catalog.py
   Python needs Tkinter. The python.org macOS installer includes it.
+  Alternatively download the native macOS app or Windows executable
+  from the Build native bundles GitHub workflow. The bundles include
+  Python, Tkinter and Pillow. FFmpeg is optional.
   Some Linux distributions package it separately (python3-tk on Ubuntu).
 
 Add drive
@@ -32,7 +35,8 @@ Inventory
 Metadata and artwork
   Drive Catalog checks for FFmpeg and Pillow on startup. Click Install
   media tools to install missing dependencies (FFmpeg via Homebrew on
-  macOS, Pillow via Python pip). If Homebrew is unavailable, install
+  macOS or WinGet on Windows, Pillow via Python pip for source runs).
+  Pillow is included in native bundles. If Homebrew is unavailable, install
   FFmpeg through your system package manager and make ffprobe and ffmpeg
   available on PATH. The catalog still works without either tool.
   During a scan, the app reads available media tags, stream dimensions,

@@ -1,0 +1,36 @@
+name: Build native bundles
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            artifact: Drive-Catalog-macOS-Apple-Silicon
+            path: dist/Drive-Catalog-macOS-arm64.zip
+          - runner: macos-15-intel
+            artifact: Drive-Catalog-macOS-Intel
+            path: dist/Drive-Catalog-macOS-x86_64.zip
+          - runner: windows-2025
+            artifact: Drive-Catalog-Windows-x64
+            path: dist/Drive-Catalog-Windows-x64.exe
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.15'
+      - run: python -m pip install -r packaging/requirements.txt
+      - run: python -m unittest discover -v
+      - run: python packaging/build.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.path }}
+          if-no-files-found: error

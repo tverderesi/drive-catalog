@@ -35,38 +35,59 @@ def normalized(value):
     return " ".join(re.findall(r"[^\W_]+", unicodedata.normalize("NFKC", value).casefold()))
 
 
+def video_category(name, folders, fields):
+    if name.suffix.casefold() not in VIDEO:
+        return None
+    tags = json.loads(fields) if fields else {}
+    if tags.get("Show") or (tags.get("Season") and tags.get("Episode")):
+        return "TV shows"
+    if tags.get("Audio codec") and not tags.get("Video codec"):
+        return "Music"
+    is_episode = EPISODE.search(normalized(name.stem))
+    is_tv_folder = any(folder in TV_FOLDERS or re.fullmatch(r"season \d+", folder)
+                       for folder in folders)
+    return "TV shows" if is_episode or is_tv_folder else "Movies & videos"
+
+
+def extension_category(name, folders, fields):
+    suffix = name.suffix.casefold()
+    for extensions, category in ((AUDIO, "Music"), (PICTURE, "Pictures"), (GAME, "Games")):
+        if suffix in extensions:
+            return category
+    return None
+
+
+def folder_category(name, folders, fields):
+    for folder in reversed(folders):
+        if folder in GAME_FOLDERS:
+            return "Games"
+        if folder in SOFTWARE_FOLDERS:
+            return "Software"
+    return None
+
+
+def installer_category(name, folders, fields):
+    suffix = name.suffix.casefold()
+    if suffix in SOFTWARE:
+        return "Software"
+    if suffix in {".iso", ".img", ".bin", ".cue", ".chd"}:
+        return "Disc images"
+    return None
+
+
+CLASSIFICATION_RULES = (video_category, extension_category, folder_category, installer_category)
+
+
 def content_type(path, root="", fields=None):
     # Relative paths from both Windows and POSIX catalogs may appear here.
     parts = path.replace("\\", "/").split("/")
     folders = [normalized(part) for part in root.replace("\\", "/").split("/") if part]
     folders = folders[-1:] + [normalized(part) for part in parts[:-1]]
     name = Path(parts[-1])
-    suffix = name.suffix.casefold()
-    if suffix in VIDEO:
-        tags = json.loads(fields) if fields else {}
-        if tags.get("Show") or (tags.get("Season") and tags.get("Episode")):
-            return "TV shows"
-        if tags.get("Audio codec") and not tags.get("Video codec"):
-            return "Music"
-        is_episode = EPISODE.search(normalized(name.stem))
-        is_tv_folder = any(folder in TV_FOLDERS or re.fullmatch(r"season \d+", folder)
-                           for folder in folders)
-        return "TV shows" if is_episode or is_tv_folder else "Movies & videos"
-    if suffix in AUDIO:
-        return "Music"
-    if suffix in PICTURE:
-        return "Pictures"
-    if suffix in GAME:
-        return "Games"
-    for folder in reversed(folders):
-        if folder in GAME_FOLDERS:
-            return "Games"
-        if folder in SOFTWARE_FOLDERS:
-            return "Software"
-    if suffix in SOFTWARE:
-        return "Software"
-    if suffix in {".iso", ".img", ".bin", ".cue", ".chd"}:
-        return "Disc images"
+    for rule in CLASSIFICATION_RULES:
+        category = rule(name, folders, fields)
+        if category is not None:
+            return category
     return "Other"
 
 

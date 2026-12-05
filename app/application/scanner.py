@@ -6,9 +6,9 @@ import stat
 from contextlib import closing
 from datetime import datetime
 from pathlib import Path
-from catalog_types import MACOS_VOLUME_SYSTEM_DIRS, MEDIA, VIDEO, AUDIO, PICTURE, identify
-from catalog_data import open_db
-from media_metadata import inspect_media, thumbnail
+from app.domain.classification import MACOS_VOLUME_SYSTEM_DIRS, MEDIA, VIDEO, AUDIO, PICTURE, identify
+from app.infrastructure.database import open_db
+from app.infrastructure.media_metadata import inspect_media, thumbnail
 
 def walk_files(root):
     def fail(error):

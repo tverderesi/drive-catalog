@@ -1,23 +1,14 @@
 """Preview and safely organize loose files without overwriting existing files."""
-import ctypes
 import os
 import stat
-import sys
 import sqlite3
 from collections import Counter
-from dataclasses import dataclass
 from pathlib import Path
 from contextlib import closing
-from catalog_data import open_db
-from catalog_types import content_type, ORGANIZE_FOLDERS
-
-
-@dataclass(frozen=True)
-class Move:
-    source: str
-    destination: str
-    size: int
-    mtime_ns: int
+from app.infrastructure.database import open_db
+from app.domain.classification import content_type, ORGANIZE_FOLDERS
+from app.domain.moves import Move
+from app.infrastructure.filesystem import rename_exclusive
 
 
 def plan_moves(database, label):
@@ -59,23 +50,6 @@ def plan_moves(database, label):
                 continue
             moves.append(Move(str(relative), str(destination), info.st_size, info.st_mtime_ns))
     return root, moves, skipped
-
-
-def rename_exclusive(source, destination):
-    """Atomic same-volume rename with explicit no-replace semantics."""
-    if os.name == 'nt':
-        os.rename(source, destination)
-        return
-    libc = ctypes.CDLL(None, use_errno=True)
-    if sys.platform == 'darwin':
-        result = libc.renamex_np(os.fsencode(source), os.fsencode(destination), 4)
-    elif sys.platform.startswith('linux') and hasattr(libc, 'renameat2'):
-        result = libc.renameat2(-100, os.fsencode(source), -100, os.fsencode(destination), 1)
-    else:
-        raise OSError('Safe non-overwriting moves are not supported on this platform.')
-    if result:
-        errno = ctypes.get_errno()
-        raise OSError(errno, os.strerror(errno), str(source))
 
 
 def apply_moves(database, label, root, moves, progress=lambda *_: None):

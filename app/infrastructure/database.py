@@ -1,7 +1,7 @@
 """SQLite catalog schema and connections."""
 import sqlite3
 from contextlib import closing
-from catalog_types import content_type
+from app.domain.classification import content_type
 
 def open_db(path):
     db = sqlite3.connect(path, timeout=10)

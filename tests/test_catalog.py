@@ -4,9 +4,9 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 from contextlib import closing
-from catalog_data import initialize, open_db
-from catalog_scanner import scan
-from catalog_organizer import plan_moves, apply_moves
+from app.infrastructure.database import initialize, open_db
+from app.application.scanner import scan
+from app.application.organizer import plan_moves, apply_moves
 
 
 class CatalogTests(unittest.TestCase):
@@ -31,7 +31,7 @@ class CatalogTests(unittest.TestCase):
         (self.root / 'song.mp3').write_bytes(b'audio')
         (self.root / 'Music').mkdir()
         (self.root / 'Music' / 'song.mp3').write_bytes(b'existing')
-        with patch('catalog_scanner.inspect_media', return_value=({}, 0, b'')):
+        with patch('app.application.scanner.inspect_media', return_value=({}, 0, b'')):
             scan(self.database, 'test', self.root, lambda *_: None)
         root, moves, skipped = plan_moves(self.database, 'test')
         self.assertEqual([move.source for move in moves], ['movie.mkv'])
@@ -45,7 +45,7 @@ class CatalogTests(unittest.TestCase):
 
     def test_new_collision_after_preview_does_not_overwrite(self):
         (self.root / 'movie.mkv').write_bytes(b'video')
-        with patch('catalog_scanner.inspect_media', return_value=({}, 0, b'')):
+        with patch('app.application.scanner.inspect_media', return_value=({}, 0, b'')):
             scan(self.database, 'test', self.root, lambda *_: None)
         root, moves, _ = plan_moves(self.database, 'test')
         (root / 'Movies').mkdir()

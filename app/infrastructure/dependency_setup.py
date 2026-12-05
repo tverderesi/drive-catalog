@@ -10,7 +10,14 @@ import site
 
 def configure_path():
     if sys.platform == 'darwin':
-        os.environ['PATH'] = os.pathsep.join(['/opt/homebrew/bin', '/usr/local/bin', os.environ.get('PATH', '')])
+        paths = ['/opt/homebrew/bin', '/usr/local/bin']
+    elif sys.platform == 'win32':
+        local = os.environ.get('LOCALAPPDATA', '')
+        paths = [os.path.join(local, 'Microsoft', 'WinGet', 'Links'), os.path.join(local, 'Microsoft', 'WindowsApps')] if local else []
+    else:
+        paths = []
+    current = os.environ.get('PATH', '').split(os.pathsep)
+    os.environ['PATH'] = os.pathsep.join(dict.fromkeys(paths + current))
 
 
 def missing_dependencies():
@@ -33,9 +40,16 @@ def install_dependencies(report):
             result = subprocess.run([brew, 'install', 'ffmpeg'], capture_output=True, text=True)
             if result.returncode:
                 problems.append('FFmpeg: ' + (result.stderr or result.stdout)[-800:])
+        elif sys.platform == 'win32' and shutil.which('winget'):
+            report('Installing FFmpeg with Windows Package Manager…')
+            result = subprocess.run(['winget', 'install', '--id', 'Gyan.FFmpeg', '--exact', '--disable-interactivity'], capture_output=True, text=True, errors='replace', creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+            if result.returncode:
+                problems.append('Windows Package Manager could not install FFmpeg. Open Windows Terminal and run: winget install --id Gyan.FFmpeg')
         else:
             problems.append('Install FFmpeg with your system package manager and add it to PATH.')
-    if 'Pillow' in missing:
+    if 'Pillow' in missing and getattr(sys, 'frozen', False):
+        problems.append('Pillow is included in the app bundle. Reinstall Drive Catalog if it is missing.')
+    elif 'Pillow' in missing:
         report('Installing Pillow…')
         command = [sys.executable, '-m', 'pip', 'install']
         if sys.prefix == sys.base_prefix:
