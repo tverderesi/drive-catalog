@@ -50,7 +50,16 @@ The native package is generated under `dist/`. The build runs a startup smoke te
 
 ### Publish a new version
 
-After merging the desired changes to `main`, push a new version tag from that history. Use `vMAJOR.MINOR.PATCH` for a stable release or a suffix such as `-preview.1` for a prerelease. For example:
+Green pushes to `main` can publish previews automatically. Use Conventional Commit
+titles for squash merges: `fix:` bumps the patch, `feat:` bumps the minor, and
+`!:` or a `BREAKING CHANGE:` footer bumps the major. The semantic-release
+commit analyzer decides the highest bump since the latest reachable version
+tag. A docs or maintenance-only push still builds artifacts, but does not
+publish. Automatic versions use `vMAJOR.MINOR.PATCH-preview.1`; the build
+products are not signed or notarized, and no automated release is marked latest.
+
+To cut a manual build and release, push a new version tag from `main` history.
+Use a preview suffix to make the unsigned status clear. For example:
 
 ```sh
 git switch main
@@ -59,7 +68,14 @@ git tag v0.1.1
 git push origin v0.1.1
 ```
 
-GitHub Actions runs the same native tests and smoke builds as a pull request. It publishes the three direct downloads and `SHA256SUMS.txt` only after all builds succeed and the full asset set is verified. Prereleases are not marked latest. The release job refuses existing releases or drafts instead of overwriting them. If publishing fails after draft creation, inspect the draft and complete it manually only after verifying its assets, or use a new tag. Builds from branches and pull requests never publish. A maintainer can restrict creation of `v*` tags to authorized release managers in the repository’s rulesets.
+GitHub Actions runs the same native tests and smoke builds as a pull request. It publishes the three direct downloads and `SHA256SUMS.txt` only after all builds succeed and the full asset set is verified. All releases from this workflow are previews, even when an operator supplies
+a tag without the suffix. The release job refuses existing releases or drafts
+instead of overwriting them. If a run fails after reserving a tag, inspect the
+run's verified artifacts and any existing draft before publishing manually.
+If another release tag changes while a preview is being prepared, rerun all
+jobs to replan without moving tags. Pull requests, non-main branches and manual build-only
+dispatches never publish. Tag restrictions still apply; automatic releasing
+uses only GitHub Actions' built-in token and does not bypass a ruleset.
 
 ## Architecture
 
