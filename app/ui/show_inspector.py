@@ -13,7 +13,7 @@ def season_label(cover):
 
 class ShowInspector(ttk.Frame):
     def __init__(self, parent, icon, on_open, on_menu, on_bulk, on_back):
-        super().__init__(parent, style="Inspector.TFrame", padding=(15, 21))
+        super().__init__(parent, style="Inspector.TFrame", padding=(15, 22, 20, 21))
         self.group = None
         self.details = None
         self.visible_rows = {}
@@ -23,32 +23,32 @@ class ShowInspector(ttk.Frame):
         self.on_menu = on_menu
         self.on_bulk = on_bulk
         self.on_back = on_back
-        ttk.Label(self, text="SHOW DETAILS", style="Inspector.Caption.TLabel").pack(anchor="w", pady=(0, 9))
-        hero = ttk.Frame(self, style="Show.TFrame", padding=(14, 17))
+        ttk.Label(self, text="SHOW DETAILS", style="Inspector.Caption.TLabel").pack(anchor="w", padx=(5, 0), pady=(0, 13))
+        hero = ttk.Frame(self, style="Show.TFrame", padding=(15, 16, 14, 25))
         hero.pack(fill="x")
         self.title = ttk.Label(hero, style="Show.Title.TLabel", image=icon, compound="left", wraplength=240)
         self.title.pack(anchor="w")
         self.subtitle = ttk.Label(hero, style="Show.Hint.TLabel")
-        self.subtitle.pack(anchor="w", pady=(4, 0), padx=(24, 0))
+        self.subtitle.pack(anchor="w", pady=(1, 0), padx=(37, 0))
         self.artwork_hint = ttk.Label(hero, style="Show.Hint.TLabel")
-        self.artwork_hint.pack(anchor="w", pady=(3, 0), padx=(24, 0))
+        self.artwork_hint.pack(anchor="w", pady=(5, 0), padx=(37, 0))
 
         controls = ttk.Frame(self, style="Inspector.TFrame")
-        controls.pack(fill="x", pady=(14, 12))
+        controls.pack(fill="x", padx=(5, 8), pady=(13, 10))
         ttk.Label(controls, text="Episodes", style="Inspector.Title.TLabel").pack(side="left")
         self.season = tk.StringVar(value=ALL)
-        self.season_filter = ttk.Combobox(controls, textvariable=self.season, state="readonly", width=12)
+        self.season_filter = ttk.Combobox(controls, textvariable=self.season, state="readonly", width=9, style="Inspector.Season.TCombobox")
         self.season_filter.pack(side="right")
         self.season_filter.bind("<<ComboboxSelected>>", lambda _: self.show_season())
         self.season_filter.bind("<Escape>", lambda _: self.on_back())
 
         footer = ttk.Frame(self, style="Inspector.TFrame")
         footer.pack(fill="x", side="bottom", pady=(6, 0))
-        self.bulk = ttk.Button(footer, text="Edit selected metadata", command=self.on_bulk, state="disabled")
+        self.bulk = ttk.Button(footer, text="Edit selected metadata", command=self.on_bulk, state="disabled", style="Inspector.Tool.TButton")
         self.bulk.pack(side="left", fill="x", expand=True)
-        self.actions = ttk.Button(footer, text="Actions", width=7, command=self.open_actions, state="disabled")
+        self.actions = ttk.Button(footer, text="Actions", width=7, command=self.open_actions, state="disabled", style="Inspector.Tool.TButton")
         self.actions.pack(side="right", padx=(5, 0))
-        self.hint = ttk.Label(self, text="Right-click or Shift+F10 for file actions.",
+        self.hint = ttk.Label(self, text="Right-click an episode for details, metadata lookup, or file actions.",
                               style="Inspector.Hint.TLabel", wraplength=240)
         self.hint.pack_forget()
 
@@ -73,8 +73,8 @@ class ShowInspector(ttk.Frame):
                 bar.pack(side="right", fill="y", before=self.table)
             bar.set(first, last)
         self.table.configure(yscrollcommand=scroll_position)
-        ttk.Separator(self, style="Library.Horizontal.TSeparator").pack(fill="x", pady=(10, 0))
-        self.hint.pack(anchor="w", pady=(9, 0))
+        tk.Frame(self, height=1, background="#e9edf5", takefocus=False).pack(fill="x", pady=(10, 0))
+        self.hint.pack(anchor="w", padx=(5, 0), pady=(13, 0))
         self.table.bind("<<TreeviewSelect>>", lambda _: self.update_selection())
         self.table.bind("<Escape>", lambda _: self.on_back())
         self.table.bind("<Return>", self.open_current)
@@ -99,7 +99,7 @@ class ShowInspector(ttk.Frame):
         count = group.episode_count
         drives = len(group.drives)
         self.title.configure(text=f"  {group.title}")
-        summary = f"{count} {'episode' if count == 1 else 'episodes'}  /  {drives} {'drive' if drives == 1 else 'drives'}"
+        summary = f"{count} {'episode' if count == 1 else 'episodes'} / {drives} {'drive' if drives == 1 else 'drives'}"
         if details:
             summary += "".join(f"  /  {part}" for part in (details.year, details.genre) if part)
         self.subtitle.configure(text=summary, wraplength=220)

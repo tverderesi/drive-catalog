@@ -69,13 +69,31 @@ class Catalog:
                       {*CATEGORY_ICONS.values(), "drive", "search", "list", "plus", "more"}}
         main = ttk.Frame(window, padding=(0, 0), style="Library.TFrame")
         main.pack(fill="both", expand=True)
-        toolbar = ttk.Frame(main, style="Library.TFrame", padding=(18, 16))
+        toolbar = ttk.Frame(main, style="Library.TFrame", padding=(18, 17))
         toolbar.pack(fill="x")
         ttk.Label(toolbar, text="Drive Catalog", style="Library.Title.TLabel").pack(side="left")
         self.search = tk.StringVar()
-        self.search_entry = ttk.Entry(toolbar, textvariable=self.search, width=28, style="Library.Search.TEntry")
-        self.search_entry.pack(side="right")
-        ttk.Label(toolbar, text="Search library", image=self.icons["search"], compound="left", style="Library.TLabel").pack(side="right", padx=8)
+        search_box = ttk.Frame(toolbar, style="SearchBox.TFrame", padding=(8, 3))
+        search_box.pack(side="right")
+        search_icon = ttk.Label(search_box, image=self.icons["search"], style="SearchBox.TLabel")
+        search_icon.pack(side="left", padx=(2, 5))
+        self.search_entry = ttk.Entry(search_box, textvariable=self.search, width=25, style="Library.Search.TEntry")
+        self.search_entry.pack(side="left")
+        search_hint = ttk.Label(search_box, text="⌘F" if window.tk.call("tk", "windowingsystem") == "aqua" else "Ctrl F",
+                                style="SearchBox.Hint.TLabel")
+        search_hint.pack(side="right", padx=(3, 3))
+        search_placeholder = ttk.Label(self.search_entry, text="Search the library", style="SearchBox.TLabel")
+        def sync_search_placeholder(*_):
+            if self.search.get() or window.focus_get() == self.search_entry:
+                search_placeholder.place_forget()
+            else:
+                search_placeholder.place(x=2, rely=.5, anchor="w")
+        for child in (search_icon, search_hint, search_placeholder):
+            child.bind("<Button-1>", lambda _: self.focus_search())
+        self.search_entry.bind("<FocusIn>", sync_search_placeholder)
+        self.search_entry.bind("<FocusOut>", sync_search_placeholder)
+        self.search.trace_add("write", sync_search_placeholder)
+        sync_search_placeholder()
         self.search.trace_add("write", self.schedule_refresh)
         for shortcut in ("<Control-f>", "<Command-f>") if window.tk.call("tk", "windowingsystem") == "aqua" else ("<Control-f>",):
             window.bind(shortcut, self.focus_search)
@@ -83,7 +101,7 @@ class Catalog:
         prefs_hotkey = "<Command-comma>" if window.tk.call("tk", "windowingsystem") == "aqua" else "<Control-comma>"
         window.bind(prefs_hotkey, self.edit_preferences)
         self.summary = tk.StringVar()
-        ttk.Separator(main, style="Library.Horizontal.TSeparator").pack(fill="x")
+        tk.Frame(main, height=1, background="#e9edf5", takefocus=False).pack(fill="x")
         self.category = tk.StringVar(value="All types")
         self.visible_summary = tk.StringVar()
         footer = ttk.Frame(main, style="SketchFooter.TFrame", padding=(16, 12))
@@ -105,7 +123,7 @@ class Catalog:
         sidebar = ttk.Frame(body, padding=(12, 15), style="Source.TFrame")
         body.add(sidebar, weight=0)
         self.sidebar = sidebar
-        ttk.Label(sidebar, text="LIBRARY", style="Source.Caption.TLabel").pack(anchor="w", pady=(0, 6))
+        ttk.Label(sidebar, text="LIBRARY", style="Source.Caption.TLabel").pack(anchor="w", padx=(8, 0), pady=(5, 0))
         self.navigation = ttk.Treeview(sidebar, show="tree", selectmode="browse",
                                        height=5, style="Source.Treeview")
         self.navigation.column("#0", width=150, stretch=False)
@@ -118,21 +136,21 @@ class Catalog:
         self.navigation.pack(fill="x")
         self.navigation.selection_set("All types")
         self.navigation.bind("<<TreeviewSelect>>", self.select_category)
-        ttk.Separator(sidebar, style="Library.Horizontal.TSeparator").pack(fill="x", pady=8)
-        ttk.Label(sidebar, text="DEVICES", image=self.icons["drive"], compound="left", style="Source.Caption.TLabel").pack(anchor="w", pady=(0, 5))
+        tk.Frame(sidebar, height=1, background="#e9edf5", takefocus=False).pack(fill="x", padx=8, pady=(18, 20))
+        ttk.Label(sidebar, text="DRIVES", style="Source.Caption.TLabel").pack(anchor="w", padx=(8, 0), pady=(0, 1))
         self.drive = tk.StringVar()
-        self.drives = ttk.Treeview(sidebar, show="tree", selectmode="browse", height=3, style="Source.Treeview")
+        self.drives = ttk.Treeview(sidebar, show="tree", selectmode="browse", height=3, style="Drive.Source.Treeview")
         self.drives.column("#0", width=150, stretch=False)
         self.drives.pack(fill="x")
         self.drives.bind("<<TreeviewSelect>>", self.select_drive)
         self.add = ttk.Button(sidebar, text="Add drive", image=self.icons["plus"], compound="left",
                               style="Library.Tool.TButton", command=self.add_drive)
-        self.add.pack(fill="x", pady=(7, 3))
+        self.add.pack(anchor="w", padx=(8, 0), pady=(7, 3))
         self.rescan = ttk.Button(sidebar, text="Rescan drive", style="Library.Tool.TButton", command=self.rescan_drive)
-        self.rescan.pack(fill="x")
+        self.rescan.pack(anchor="w", padx=(8, 0))
         library = ttk.Frame(body, style="Gallery.TFrame")
         body.add(library, weight=4)
-        library_header = ttk.Frame(library, padding=(23, 17, 15, 9), style="Gallery.TFrame")
+        library_header = ttk.Frame(library, padding=(23, 19, 15, 11), style="Gallery.TFrame")
         library_header.pack(fill="x")
         section = ttk.Frame(library_header, style="Gallery.TFrame")
         section.pack(side="left")
@@ -166,7 +184,7 @@ class Catalog:
         self.organize = MenuCommand(self.library_menu, 4)
         self.dependencies = MenuCommand(self.library_menu, 5)
         self.update_dependency_button()
-        ttk.Separator(library, style="Library.Horizontal.TSeparator").pack(fill="x", padx=16)
+        tk.Frame(library, height=3, background="#e9edf5", takefocus=False).pack(fill="x", padx=16)
         self.tabs = ttk.Notebook(library, style="Library.TNotebook")
         self.tabs.pack(fill="both", expand=True, padx=(12, 9), pady=(5, 0))
         inspector_host = ttk.Frame(body, width=314, style="Inspector.TFrame")
@@ -930,4 +948,7 @@ class Catalog:
             "Scan in progress", "Quit and discard the unfinished scan?", parent=self.window
         ):
             return
+        if self.search_timer is not None:
+            self.window.after_cancel(self.search_timer)
+            self.search_timer = None
         self.window.destroy()

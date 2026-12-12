@@ -181,13 +181,23 @@ def exercise(root, app, out):
     require(1 <= grid.columns < 4 and grid.winfo_ismapped(), "Smaller window did not reflow the poster grid.")
     screenshot(root, out / "05-compact.png")
 
-    app.search.set("absent test title")
+    # Exercise the unified search control, not just the backing variable.
+    root.focus_force()
+    app.focus_search()
+    root.update()
+    require(root.focus_get() == app.search_entry, "Find did not focus the search field.")
+    app.search_entry.insert(0, "absent test title")
+    require(app.search.get() == "absent test title", "Search field did not update the query.")
     if app.search_timer is not None:
         root.after_cancel(app.search_timer)
     app.run_scheduled_refresh()
     root.update()
     require(not grid.buttons and grid.current_show is None, "Search did not clear mismatched covers and stale selection.")
     screenshot(root, out / "06-empty-search.png")
+    app.search_entry.event_generate("<Escape>")
+    root.update()
+    require(not app.search.get(), "Escape did not clear the search.")
+    require(app.search_timer is not None, "Clearing the search should queue a refresh.")
 
 
 def main():
@@ -207,10 +217,15 @@ def main():
         db = Path(temporary) / "fixture.sqlite3"
         seed(db, ref)
         window = tk.Tk()
+        app = None
         try:
-            exercise(window, Catalog(window, db), args.output)
+            app = Catalog(window, db)
+            exercise(window, app, args.output)
         finally:
-            window.destroy()
+            if app is not None:
+                app.close()
+            else:
+                window.destroy()
     print("Six native UI fixture states passed.")
     if ref is not None:
         with Image.open(args.output / "01-approved-state.png") as image:
