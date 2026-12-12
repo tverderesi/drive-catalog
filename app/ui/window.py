@@ -15,6 +15,7 @@ from app.domain.media_tags import technical_tags
 from app.domain.metadata import CATEGORY_COLUMNS, visible_metadata
 from app.domain.cover_library import Cover, ShowGroup, episode_title, release_year
 from app.ui.cover_grid import CoverGrid
+from app.ui.ask_catalog import open_ask_catalog, open_ai_settings
 from app.ui.drive_registry import DriveLabelDialog, open_drive_registry
 from app.ui.library_icons import CATEGORY_ICONS, library_icon
 from app.ui.mac_menus import bind_library_shortcuts, install_mac_menu
@@ -58,6 +59,7 @@ class Catalog:
         self.job = None
         self._tmdb_token = ""
         self.connections = ConnectionCredentials()
+        self.ask_profile_path = Path(database).with_name("ask-ai.json")
         self.organizing = False
         self.copying = False
         self.busy = False
@@ -72,7 +74,8 @@ class Catalog:
         window.protocol("WM_DELETE_WINDOW", self.close)
         menu = tk.Menu(window)
         integrations = tk.Menu(menu, tearoff=False)
-        integrations.add_command(label="Trakt watched history...", command=lambda: open_trakt(window, saved_credentials=lambda: self.connections.read("trakt")))
+        integrations.add_command(label="Trakt watched history...", command=self.open_trakt_history)
+        integrations.add_command(label="Ask Catalog…", command=self.ask_catalog)
         menu.add_cascade(label="Integrations", menu=integrations)
         window.configure(menu=menu)
         configure_library_style(ttk.Style(window))
@@ -407,6 +410,12 @@ class Catalog:
         self.search_entry.selection_range(0, "end")
         return "break"
 
+    def open_trakt_history(self):
+        return open_trakt(self.window, saved_credentials=lambda: self.connections.read("trakt"))
+
+    def ask_catalog(self):
+        return open_ask_catalog(self.window, self.service.database, self.ask_profile_path, self.connections)
+
     def edit_preferences(self, _=None):
         def save(settings):
             save_preferences(self.preferences_path, settings)
@@ -418,7 +427,8 @@ class Catalog:
         def connection_changed(provider):
             if provider == "tmdb":
                 self._tmdb_token = ""
-        open_preferences(self.window, self.preferences, save, self.connections, connection_changed)
+        open_preferences(self.window, self.preferences, save, self.connections, connection_changed,
+                         lambda parent: open_ai_settings(parent, self.ask_profile_path, self.connections))
         return "break"
 
     def choose_inventory_view(self, view):

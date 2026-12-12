@@ -92,6 +92,10 @@ def install_mac_menu(app):
                      command=lambda: window.attributes("-fullscreen", not bool(window.attributes("-fullscreen"))))
     window.bind("<Control-Command-f>", lambda _: view.invoke("Toggle Full Screen"))
 
+    integrations = section("Integrations")
+    integrations.add_command(label="Ask Catalog…", command=app.ask_catalog)
+    integrations.add_command(label="Trakt watched history…", command=app.open_trakt_history)
+
     section("Window", "window")  # AppKit supplies the system window commands.
     help_menu = section("Help", "help")
     help_menu.add_command(label="Library Shortcuts", command=lambda: messagebox.showinfo(
