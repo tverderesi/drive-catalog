@@ -36,8 +36,8 @@ class CatalogService:
     def trash_file(self, label, relative):
         return move_to_trash(self.database, label, relative)
 
-    def search_metadata(self, provider, query, category, year='', token=''):
-        return online_metadata.search(provider, query, category, year, token)
+    def search_metadata(self, provider, query, category, year='', token='', *, storefront='US'):
+        return online_metadata.search(provider, query, category, year, token, storefront=storefront)
 
     def fetch_metadata(self, match, category, season='', episode='', token=''):
         return online_metadata.details(match, category, season, episode, token)

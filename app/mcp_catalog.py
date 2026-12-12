@@ -35,6 +35,22 @@ TOOLS = [
     },
 ]
 
+APPLE_TOOL = {
+    "name": "lookup_itunes_movie",
+    "description": ("Look up a public numeric iTunes movie ID in an Apple storefront. "
+                    "Sends only the ID and country to Apple; does not read or write the catalog."),
+    "inputSchema": {
+        "type": "object",
+        "properties": {
+            "id": {"type": "integer", "minimum": 1, "maximum": 2**53 - 1},
+            "country": {"type": "string", "pattern": "^[A-Za-z]{2}$", "default": "US"},
+        },
+        "required": ["id"],
+        "additionalProperties": False,
+    },
+    "annotations": {**ANNOTATIONS, "openWorldHint": True},
+}
+
 
 class RequestError(Exception):
     def __init__(self, code, message):
@@ -59,8 +75,9 @@ def pack(payload, error=False):
 
 
 class Server:
-    def __init__(self, catalog):
+    def __init__(self, catalog, enable_itunes_lookup=False):
         self.catalog = catalog
+        self.enable_itunes_lookup = enable_itunes_lookup
         self.phase = "new"
 
     def dispatch(self, method, params):
@@ -80,10 +97,12 @@ class Server:
         if method == "tools/list":
             if params.get("cursor") is not None:
                 raise RequestError(-32602, "Invalid tools cursor.")
-            return {"tools": TOOLS}
+            return {"tools": [*TOOLS, APPLE_TOOL] if self.enable_itunes_lookup else TOOLS}
         if method != "tools/call":
             raise RequestError(-32601, "Method not found.")
         name = params.get("name")
+        if name == APPLE_TOOL["name"] and self.enable_itunes_lookup:
+            return self.lookup_itunes(params.get("arguments", {}))
         if name not in ("list_drives", "search_files"):
             raise RequestError(-32602, "Unknown tool.")
         args = params.get("arguments", {})
@@ -100,6 +119,26 @@ class Server:
             return pack(search_files(self.catalog, checked_string(args.get("query"), 2, 200), drive, limit))
         except CatalogReadError as error:
             return pack({"error": str(error)}, error=True)
+
+    def lookup_itunes(self, args):
+        from app.infrastructure.apple_movies import movie_details, storefront_code
+        from app.infrastructure.online_metadata import _json
+
+        if not isinstance(args, dict) or not args.keys() <= {"id", "country"}:
+            raise RequestError(-32602, "Pass only a movie id and optional storefront country.")
+        identifier = args.get("id")
+        if type(identifier) is not int or not 1 <= identifier <= 2**53 - 1:
+            raise RequestError(-32602, "Use a positive numeric iTunes movie ID.")
+        raw_country = checked_string(args.get("country", "US"), 2, 2)
+        try:
+            country = storefront_code(raw_country)
+        except ValueError as error:
+            raise RequestError(-32602, str(error)) from None
+        try:
+            details = movie_details(_json, identifier, country)
+        except (OSError, ValueError) as error:
+            return pack({"error": str(error)}, error=True)
+        return pack({"movie_id": identifier, "storefront": country, "metadata": details})
 
     def handle(self, message):
         if (not isinstance(message, dict) or message.get("jsonrpc") != "2.0"
@@ -130,8 +169,8 @@ def reject_non_json_constant(_):
     raise ValueError("Not a JSON constant.")
 
 
-def serve(catalog, source, output):
-    server = Server(catalog)
+def serve(catalog, source, output, enable_itunes_lookup=False):
+    server = Server(catalog, enable_itunes_lookup)
     while True:
         line = source.readline(MAX_LINE + 1)
         if not line:
@@ -153,6 +192,7 @@ def serve(catalog, source, output):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--catalog", required=True, type=Path, help="Path to the existing Drive Catalog SQLite database.")
+    parser.add_argument("--enable-itunes-lookup", action="store_true", help="Allow explicit public movie ID lookups against Apple.")
     args = parser.parse_args(argv)
     try:
         with readonly_catalog(args.catalog):
@@ -160,7 +200,7 @@ def main(argv=None):
     except CatalogReadError as error:
         print(str(error), file=sys.stderr)
         return 1
-    serve(args.catalog, sys.stdin.buffer, sys.stdout.buffer)
+    serve(args.catalog, sys.stdin.buffer, sys.stdout.buffer, args.enable_itunes_lookup)
     return 0
 
 

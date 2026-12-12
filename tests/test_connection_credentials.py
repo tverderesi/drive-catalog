@@ -147,6 +147,10 @@ class ConnectionCredentialsTests(unittest.TestCase):
             lookup = open_lookup(root, service, "Movies & videos", "Fixture.mkv", {},
                                  lambda *_: None, lambda: "", lambda _: self.fail("Persisted token cached in session"),
                                  saved_credentials=lambda: store.read("tmdb"))
+            provider = next(widget for widget in descendants(lookup)
+                            if isinstance(widget, ttk.Combobox) and "TMDB" in widget["values"])
+            provider.set("TMDB")
+            provider.event_generate("<<ComboboxSelected>>")
             history = open_trakt(root, fetch=trakt, saved_credentials=lambda: store.read("trakt"))
             root.update()
             self.assertEqual(vault.calls, [])
