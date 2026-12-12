@@ -75,7 +75,7 @@ git tag v0.1.1-preview.1
 git push origin v0.1.1-preview.1
 ```
 
-GitHub Actions runs the same native tests and smoke builds as a pull request. It publishes the three direct downloads and `SHA256SUMS.txt` only after all builds succeed and the full asset set is verified. All releases from this workflow are previews, even when an operator supplies
+Pull requests run the Python and Tk tests on Linux and check the SemVer release policy. They do not package native binaries. Pushes to main, version tags, and manual build runs still build and smoke-test the native apps. Release runs publish the three direct downloads and `SHA256SUMS.txt` only after all builds succeed and the full asset set is verified. All releases from this workflow are previews, even when an operator supplies
 a tag without the suffix. The release job refuses existing releases or drafts
 instead of overwriting them. If a run fails after reserving a tag, inspect the
 run's verified artifacts and any existing draft before publishing manually.

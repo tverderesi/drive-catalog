@@ -1,4 +1,4 @@
-name: Build native bundles
+name: Test and release Drive Catalog
 on:
   push:
     branches: [main]
@@ -9,7 +9,28 @@ on:
 permissions:
   contents: read
 jobs:
+  pull-request-tests:
+    name: Pull request tests (Tk/Linux)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Python and a virtual display
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-tk python3-venv xvfb xauth
+          python3 -m venv .ci-venv
+          .ci-venv/bin/python -m pip install Pillow==13.0.0 Send2Trash==2.2.0
+      - name: Run unit and Tk tests
+        run: |
+          xvfb-run -a .ci-venv/bin/python -c 'import tkinter as tk; root = tk.Tk(); root.destroy()'
+          xvfb-run -a .ci-venv/bin/python -m unittest discover -v
+
   build:
+    if: github.event_name != 'pull_request'
     strategy:
       fail-fast: false
       matrix:
@@ -41,6 +62,7 @@ jobs:
           if-no-files-found: error
 
   assemble:
+    if: github.event_name != 'pull_request'
     name: Verify release assets
     needs: build
     runs-on: ubuntu-24.04
