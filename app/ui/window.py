@@ -8,12 +8,17 @@ from app.domain.classification import LIBRARY_CATEGORIES, content_type
 from app.application.copy_files import copy_catalog_files
 from app.application.service import CatalogService
 from app.application.jobs import BackgroundJob
+from app.infrastructure.manual_media import ShowDetailsRepository, save_file_info
+from app.domain.media_tags import technical_tags
 from app.domain.metadata import CATEGORY_COLUMNS, visible_metadata
-from app.domain.cover_library import Cover, episode_title
+from app.domain.cover_library import Cover, ShowGroup, episode_title, release_year
 from app.ui.cover_grid import CoverGrid
 from app.ui.library_icons import CATEGORY_ICONS, library_icon
+from app.ui.mac_menus import bind_library_shortcuts, install_mac_menu
+from app.ui.library_preferences import open_preferences, read_preferences, save_preferences
 from app.ui.library_style import configure_library_style
 from app.ui.file_actions import choose_copy_folder, confirm_rename
+from app.ui.manual_show_editor import open_show_editor
 from app.ui.metadata_editor import edit_metadata, edit_metadata_batch
 from app.ui.show_inspector import ShowInspector
 from app.ui.trakt_dialog import open_trakt
@@ -27,11 +32,25 @@ def display_size(size):
         amount /= 1024
 
 
+class MenuCommand:
+    def __init__(self, menu, index):
+        self.menu = menu
+        self.index = index
+
+    def configure(self, **values):
+        if "text" in values:
+            values["label"] = values.pop("text")
+        self.menu.entryconfigure(self.index, **values)
+
+
 class Catalog:
     def __init__(self, window, database, service=None):
         self.window = window
         self.service = service if service is not None else CatalogService(database)
         self.repository = self.service.repository
+        self.show_details = ShowDetailsRepository(database)
+        self.preferences_path = Path(database).with_name("preferences.json")
+        self.preferences = read_preferences(self.preferences_path)
         self.job = None
         self._tmdb_token = ""
         self.organizing = False
@@ -43,8 +62,8 @@ class Catalog:
         if icon_path.is_file():
             self.app_icon = tk.PhotoImage(master=window, file=str(icon_path))
             window.iconphoto(True, self.app_icon)
-        window.geometry("1380x760")
-        window.minsize(900, 520)
+        window.geometry("1108x710")
+        window.minsize(900, 550)
         window.protocol("WM_DELETE_WINDOW", self.close)
         menu = tk.Menu(window)
         integrations = tk.Menu(menu, tearoff=False)
@@ -53,71 +72,133 @@ class Catalog:
         window.configure(menu=menu)
         configure_library_style(ttk.Style(window))
         self.icons = {name: library_icon(window, name) for name in
-                      {*CATEGORY_ICONS.values(), "drive", "search", "list"}}
+                      {*CATEGORY_ICONS.values(), "drive", "search", "list", "plus", "more"}}
         main = ttk.Frame(window, padding=(0, 0), style="Library.TFrame")
         main.pack(fill="both", expand=True)
-        toolbar = ttk.Frame(main, style="Library.TFrame", padding=(18, 11))
+        toolbar = ttk.Frame(main, style="Library.TFrame", padding=(18, 17))
         toolbar.pack(fill="x")
         ttk.Label(toolbar, text="Drive Catalog", style="Library.Title.TLabel").pack(side="left")
         self.search = tk.StringVar()
-        self.search_entry = ttk.Entry(toolbar, textvariable=self.search, width=28)
-        self.search_entry.pack(side="right")
-        ttk.Label(toolbar, text="Search library", image=self.icons["search"], compound="left", style="Library.TLabel").pack(side="right", padx=8)
+        search_box = ttk.Frame(toolbar, style="SearchBox.TFrame", padding=(8, 3))
+        search_box.pack(side="right")
+        search_icon = ttk.Label(search_box, image=self.icons["search"], style="SearchBox.TLabel")
+        search_icon.pack(side="left", padx=(2, 5))
+        self.search_entry = tk.Entry(search_box, textvariable=self.search, width=25, font="TkDefaultFont",
+                                     background="#ffffff", foreground="#182331", insertbackground="#182331",
+                                     highlightthickness=0, borderwidth=0, relief="flat")
+        self.search_entry.pack(side="left")
+        search_hint = ttk.Label(search_box, text="⌘F" if window.tk.call("tk", "windowingsystem") == "aqua" else "Ctrl F",
+                                style="SearchBox.Hint.TLabel")
+        search_hint.pack(side="right", padx=(3, 3))
+        search_placeholder = ttk.Label(self.search_entry, text="Search the library", style="SearchBox.TLabel")
+        def sync_search_placeholder(*_):
+            if self.search.get() or window.focus_get() == self.search_entry:
+                search_placeholder.place_forget()
+            else:
+                search_placeholder.place(x=2, rely=.5, anchor="w")
+        for child in (search_icon, search_hint, search_placeholder):
+            child.bind("<Button-1>", lambda _: self.focus_search())
+        self.search_entry.bind("<FocusIn>", sync_search_placeholder)
+        self.search_entry.bind("<FocusOut>", sync_search_placeholder)
+        self.search.trace_add("write", sync_search_placeholder)
+        sync_search_placeholder()
         self.search.trace_add("write", self.schedule_refresh)
         for shortcut in ("<Control-f>", "<Command-f>") if window.tk.call("tk", "windowingsystem") == "aqua" else ("<Control-f>",):
             window.bind(shortcut, self.focus_search)
         self.search_entry.bind("<Escape>", lambda _: self.search.set(""))
+        prefs_hotkey = "<Command-comma>" if window.tk.call("tk", "windowingsystem") == "aqua" else "<Control-comma>"
+        window.bind(prefs_hotkey, self.edit_preferences)
         self.summary = tk.StringVar()
-        ttk.Label(toolbar, textvariable=self.summary, style="Library.Hint.TLabel").pack(side="left", padx=18)
-        ttk.Separator(main).pack(fill="x")
-        filters = ttk.Frame(main, style="Library.TFrame", padding=(18, 0))
-        filters.pack(fill="x", pady=(8, 0))
+        tk.Frame(main, height=1, background="#e9edf5", takefocus=False).pack(fill="x")
         self.category = tk.StringVar(value="All types")
-        self.library_title = ttk.Label(filters, text="All types", style="Library.Section.TLabel")
-        self.library_title.pack(side="left")
-        self.organize = ttk.Button(filters, text="Organize files on drive", command=self.organize_drive)
-        self.organize.pack(side="right")
-        self.dependencies = ttk.Button(filters, command=self.install_media_tools)
-        self.dependencies.pack(side="right", padx=8)
-        self.update_dependency_button()
-        footer = ttk.Frame(main, style="Library.TFrame", padding=(14, 4))
+        self.visible_summary = tk.StringVar()
+        footer = ttk.Frame(main, style="SketchFooter.TFrame", padding=(16, 12))
         footer.pack(side="bottom", fill="x")
         self.scan_progress = ttk.Progressbar(footer, maximum=100, mode="determinate")
         self.scan_progress.pack(fill="x", pady=(0, 5))
         self.scan_progress.pack_forget()
         self.status = tk.StringVar()
-        self.status_label = ttk.Label(footer, textvariable=self.status, wraplength=820, style="Library.Hint.TLabel")
-        self.status_label.pack(anchor="w")
-        body = ttk.Panedwindow(main, orient='horizontal')
-        body.pack(fill='both', expand=True, pady=(8, 0))
-        sidebar = ttk.Frame(body, padding=(10, 8), style="Source.TFrame")
+        self.status_label = ttk.Label(footer, textvariable=self.status, wraplength=720, style="SketchFooter.TLabel")
+        self.status_label.pack(side="left", anchor="w")
+        hints = ttk.Frame(footer, style="SketchFooter.TFrame")
+        hints.pack(side="right")
+        for key, label in (("Arrows", "Move"), ("Enter", "Open"), ("Esc", "Back"), ("Shift F10", "File menu")):
+            ttk.Label(hints, text=key, style="Shortcut.TLabel").pack(side="left", padx=(8, 4))
+            ttk.Label(hints, text=label, style="SketchFooter.TLabel").pack(side="left")
+        body = ttk.Panedwindow(main, orient='horizontal', style='Library.TPanedwindow')
+        body.pack(fill='both', expand=True)
+        self.body = body
+        sidebar = ttk.Frame(body, padding=(12, 15), style="Source.TFrame")
         body.add(sidebar, weight=0)
-        ttk.Label(sidebar, text="LIBRARY", style="Source.Caption.TLabel").pack(anchor="w", pady=(0, 6))
+        self.sidebar = sidebar
+        ttk.Label(sidebar, text="LIBRARY", style="Source.Caption.TLabel").pack(anchor="w", padx=(8, 0), pady=(5, 0))
         self.navigation = ttk.Treeview(sidebar, show="tree", selectmode="browse",
-                                       height=len(LIBRARY_CATEGORIES), style="Source.Treeview")
-        self.navigation.column("#0", width=155, stretch=False)
-        for category in LIBRARY_CATEGORIES:
-            self.navigation.insert("", "end", iid=category, text=category, image=self.icons[CATEGORY_ICONS[category]])
+                                       height=5, style="Source.Treeview")
+        self.navigation.column("#0", width=150, stretch=False)
+        self.primary_categories = ("All types", "Movies & videos", "TV shows", "Pictures", "Other")
+        titles = {"All types": "All files", "Movies & videos": "Movies", "TV shows": "TV Shows", "Other": "Other files"}
+        self.category_titles = titles
+        for category in self.primary_categories:
+            self.navigation.insert("", "end", iid=category, text=f"  {titles.get(category, category)}",
+                                   image=self.icons[CATEGORY_ICONS[category]])
         self.navigation.pack(fill="x")
         self.navigation.selection_set("All types")
         self.navigation.bind("<<TreeviewSelect>>", self.select_category)
-        ttk.Separator(sidebar).pack(fill="x", pady=6)
-        ttk.Label(sidebar, text="DEVICES", image=self.icons["drive"], compound="left", style="Source.Caption.TLabel").pack(anchor="w", pady=(0, 5))
+        tk.Frame(sidebar, height=1, background="#e9edf5", takefocus=False).pack(fill="x", padx=8, pady=(18, 20))
+        ttk.Label(sidebar, text="DRIVES", style="Source.Caption.TLabel").pack(anchor="w", padx=(8, 0), pady=(0, 1))
         self.drive = tk.StringVar()
-        self.drives = ttk.Combobox(sidebar, textvariable=self.drive, state="readonly", width=17)
+        self.drives = ttk.Treeview(sidebar, show="tree", selectmode="browse", height=3, style="Drive.Source.Treeview")
+        self.drives.column("#0", width=150, stretch=False)
         self.drives.pack(fill="x")
-        self.drives.bind("<<ComboboxSelected>>", lambda _: self.refresh())
-        self.add = ttk.Button(sidebar, text="Add drive", command=self.add_drive)
-        self.add.pack(fill="x", pady=(6, 3))
-        self.rescan = ttk.Button(sidebar, text="Rescan drive", command=self.rescan_drive)
-        self.rescan.pack(fill="x")
-        library = ttk.Frame(body)
+        self.drives.bind("<<TreeviewSelect>>", self.select_drive)
+        self.add = ttk.Button(sidebar, text="Add drive", image=self.icons["plus"], compound="left",
+                              style="Library.Tool.TButton", command=self.add_drive)
+        self.add.pack(anchor="w", padx=(8, 0), pady=(7, 3))
+        self.rescan = ttk.Button(sidebar, text="Rescan drive", style="Library.Tool.TButton", command=self.rescan_drive)
+        self.rescan.pack(anchor="w", padx=(8, 0))
+        library = ttk.Frame(body, style="Gallery.TFrame")
         body.add(library, weight=4)
-        self.tabs = ttk.Notebook(library)
-        self.tabs.pack(fill='both', expand=True)
-        inspector_host = ttk.Frame(body, width=294, style="Inspector.TFrame")
+        library_header = ttk.Frame(library, padding=(23, 19, 15, 11), style="Gallery.TFrame")
+        library_header.pack(fill="x")
+        section = ttk.Frame(library_header, style="Gallery.TFrame")
+        section.pack(side="left")
+        self.library_title = ttk.Label(section, text="All files", style="Gallery.Title.TLabel")
+        self.library_title.pack(anchor="w")
+        ttk.Label(section, textvariable=self.visible_summary, style="Gallery.TLabel").pack(anchor="w", pady=(3, 0))
+        self.view_controls = ttk.Frame(library_header, style="Gallery.TFrame")
+        self.view_controls.pack(side="right", anchor="n", pady=3)
+        actions = ttk.Menubutton(self.view_controls, image=self.icons["more"], text="Library actions",
+                                 compound="image", style="Library.Menu.TMenubutton")
+        self.library_menu = tk.Menu(actions, tearoff=False)
+        for index, label in enumerate(("Inventory", "Duplicate review", "Organized view")):
+            self.library_menu.add_command(label=label, command=lambda index=index: self.tabs.select(index))
+        self.library_menu.add_separator()
+        self.library_menu.add_command(label="Organize files on drive", command=self.organize_drive)
+        self.library_menu.add_command(label="Install optional tools", command=self.install_media_tools)
+        self.library_menu.add_separator()
+        categories = tk.Menu(self.library_menu, tearoff=False)
+        for category in LIBRARY_CATEGORIES:
+            if category not in self.primary_categories:
+                categories.add_command(label=category, command=lambda category=category: self.choose_category(category))
+        self.library_menu.add_cascade(label="More categories", menu=categories)
+        self.library_menu.add_command(label="Preferences...", command=self.edit_preferences)
+        size = tk.Menu(self.library_menu, tearoff=False)
+        size.add_command(label="Larger Covers", command=lambda: self.grid_view.zoom_by(1))
+        size.add_command(label="Smaller Covers", command=lambda: self.grid_view.zoom_by(-1))
+        size.add_command(label="Actual Size", command=lambda: self.grid_view.actual_size())
+        self.library_menu.add_cascade(label="Cover Size", menu=size)
+        actions.configure(menu=self.library_menu)
+        actions.pack(side="right")
+        self.organize = MenuCommand(self.library_menu, 4)
+        self.dependencies = MenuCommand(self.library_menu, 5)
+        self.update_dependency_button()
+        tk.Frame(library, height=3, background="#e9edf5", takefocus=False).pack(fill="x", padx=16)
+        self.tabs = ttk.Notebook(library, style="Library.TNotebook")
+        self.tabs.pack(fill="both", expand=True, padx=(12, 9), pady=(5, 0))
+        inspector_host = ttk.Frame(body, width=314, style="Inspector.TFrame")
         inspector_host.pack_propagate(False)
         body.add(inspector_host, weight=0)
+        self.inspector_host = inspector_host
         self.file_inspector = ttk.Frame(inspector_host, padding=(12, 10), style="Inspector.TFrame")
         self.show_inspector = ShowInspector(inspector_host, self.icons["tv"], self.show_selected,
                                            self.popup_file_menu, self.edit_batch, lambda: self.grid_view.back())
@@ -138,7 +219,7 @@ class Catalog:
         ttk.Label(inspector, textvariable=self.inspector_title, wraplength=240, style="Inspector.Title.TLabel").pack(anchor='w')
         self.inspector_text = tk.StringVar(value='Artwork and metadata appear here.')
         ttk.Label(inspector, textvariable=self.inspector_text, wraplength=240, justify="left", style="Inspector.TLabel").pack(anchor='w', pady=10)
-        self.inventory_view = tk.StringVar(value="Covers")
+        self.inventory_view = tk.StringVar(value=self.preferences.view)
         self.catalog = self.table("Inventory", [
             ("Drive", 120), ("Path on drive", 530), ("File type", 125),
             ("Resolution", 90), ("Size", 85)])
@@ -148,21 +229,44 @@ class Catalog:
         self.organized = self.table("Organized view", [("Category", 150), ("Drive", 120), ("Path on drive", 530), ("Resolution", 90), ("Size", 85)])
         self.tabs.bind("<<NotebookTabChanged>>", lambda _: self.refresh())
         self.load_drives()
-        self.refresh()
+        self.change_inventory_view()
+        bind_library_shortcuts(self)
+        install_mac_menu(self)
+
+    def toggle_sidebar(self):
+        if str(self.sidebar) in self.body.panes():
+            self.body.forget(self.sidebar)
+        else:
+            self.body.insert(0, self.sidebar, weight=0)
+        return "break"
+
+    def toggle_inspector(self):
+        if str(self.inspector_host) in self.body.panes():
+            self.body.forget(self.inspector_host)
+        else:
+            self.body.add(self.inspector_host, weight=0)
+        return "break"
 
     def table(self, title, columns):
         frame = ttk.Frame(self.tabs)
         self.tabs.add(frame, text=title)
         content = frame
         if title == "Inventory":
-            switcher = ttk.Frame(frame, style="Inspector.TFrame", padding=(8, 4))
-            switcher.pack(fill="x")
+            self.grid_view = CoverGrid(frame, self.view_controls, self.repository.cover_artwork,
+                                       self.update_inspector, self.show_selected, self.popup_file_menu,
+                                       self.show_inspector.focus_episodes, self.show_details, self.edit_show)
+            self.grid_view.sort_by.set(self.preferences.sort)
+            self.grid_view.generated_covers = self.preferences.generated_covers
+            self.grid_view.sort_control.pack(side="right", padx=(6, 7))
+            switcher = ttk.Frame(self.view_controls, style="GtkStrip.TFrame", padding=2)
+            switcher.pack(side="right")
+            self.mode_buttons = {}
             for view in ("Covers", "List"):
-                ttk.Radiobutton(switcher, text=view, value=view, variable=self.inventory_view,
-                                image=self.icons["grid" if view == "Covers" else "list"], compound="left",
-                                command=self.change_inventory_view).pack(side="left", padx=(0, 8))
-            self.grid_view = CoverGrid(frame, self.repository.cover_artwork,
-                                       self.update_inspector, self.show_selected, self.popup_file_menu, self.show_inspector.focus_episodes)
+                button = ttk.Button(switcher, text=view, image=self.icons["grid" if view == "Covers" else "list"],
+                                    compound="image", style="Library.Tool.TButton",
+                                    command=lambda view=view: self.choose_inventory_view(view))
+                button.pack(side="left")
+                self.mode_buttons[view] = button
             self.grid_view.pack(fill="both", expand=True)
             content = ttk.Frame(frame)
             self.list_frame = content
@@ -297,8 +401,27 @@ class Catalog:
         self.search_entry.selection_range(0, "end")
         return "break"
 
+    def edit_preferences(self, _=None):
+        def save(settings):
+            save_preferences(self.preferences_path, settings)
+            self.preferences = settings
+            self.grid_view.generated_covers = settings.generated_covers
+            self.grid_view.sort_by.set(settings.sort)
+            self.grid_view.descending.set(False)
+            self.choose_inventory_view(settings.view)
+        open_preferences(self.window, self.preferences, save)
+        return "break"
+
+    def choose_inventory_view(self, view):
+        self.inventory_view.set(view)
+        if self.tabs.index("current") != 0:
+            self.tabs.select(0)
+        self.change_inventory_view()
+
     def change_inventory_view(self):
         grid = self.inventory_view.get() == "Covers"
+        for view, button in self.mode_buttons.items():
+            button.state(["pressed"] if view == self.inventory_view.get() else ["!pressed"])
         (self.list_frame if grid else self.grid_view).pack_forget()
         (self.grid_view if grid else self.list_frame).pack(fill="both", expand=True)
         self.refresh()
@@ -321,9 +444,24 @@ class Catalog:
     def select_category(self, _=None):
         selection = self.navigation.selection()
         if selection:
-            self.category.set(selection[0])
-            self.library_title.configure(text=selection[0])
-            self.refresh()
+            self.choose_category(selection[0])
+
+    def choose_category(self, category):
+        if category not in self.primary_categories:
+            selected = self.navigation.selection()
+            if selected:
+                self.navigation.selection_remove(*selected)
+        self.category.set(category)
+        self.refresh()
+
+    def select_drive(self, _=None):
+        selection = self.drives.selection()
+        if selection:
+            index = self.drives.index(selection[0])
+            label = self.drive_labels[index]
+            if label != self.drive.get():
+                self.drive.set(label)
+                self.refresh()
 
     def current_table(self):
         return (self.catalog, self.matches, self.organized)[self.tabs.index('current')]
@@ -344,7 +482,8 @@ class Catalog:
         show = self.grid_view.current_show if self.current_table() is self.catalog and self.inventory_view.get() == "Covers" else None
         if show:
             self.file_inspector.pack_forget()
-            self.show_inspector.set_show(show, self.busy)
+            extra = self.show_details.get(show.key) if show.key in self.grid_view.collection_details else None
+            self.show_inspector.set_show(show, self.busy, extra)
             self.show_inspector.pack(fill="both", expand=True)
             return
         self.show_inspector.pack_forget()
@@ -385,17 +524,34 @@ class Catalog:
             except tk.TclError:
                 pass
 
+    def edit_show(self, group):
+        if self.busy:
+            return
+        try:
+            saved = self.show_details.get(group.key)
+        except (ValueError, sqlite3.Error) as error:
+            messagebox.showerror("Show information unavailable", str(error), parent=self.window)
+            return
+
+        def save(details, artwork):
+            self.show_details.save(group.key, details, artwork=artwork)
+            self.refresh()
+            self.status.set("Show information updated. Episode files were not changed.")
+
+        open_show_editor(self.window, saved, group.title, save)
+
     def edit_selected(self, entry=None):
         entry = entry or self.selected_entry()
         if entry is not None and not self.busy:
             label, relative, category, _, _ = entry
             _, details = self.repository.file_details(label, relative)
             fields = json.loads(details['fields']) if details else {}
-            def save(updates):
-                self.service.update_metadata(label, relative, updates)
+            def save(updates, artwork):
+                save_file_info(self.service.database, label, relative, updates, artwork=artwork)
                 self.refresh()
                 self.status.set('Catalog metadata updated.')
-            edit_metadata(self.window, label, relative, category, fields, save)
+            edit_metadata(self.window, label, relative, category, fields, save,
+                          artwork=details["artwork"] if details else None)
 
     def lookup_selected(self, entry=None):
         entry = entry or self.selected_entry()
@@ -483,8 +639,14 @@ class Catalog:
 
     def load_drives(self, selected=None):
         labels, total, size = self.repository.summary()
-        self.drives["values"] = ["All drives", *labels]
-        self.drive.set(selected if selected in labels else "All drives")
+        self.drive_labels = ["All drives", *labels]
+        self.drives.delete(*self.drives.get_children())
+        selected = selected if selected in labels else "All drives"
+        self.drive.set(selected)
+        for label in self.drive_labels:
+            item = self.drives.insert("", "end", text=f"  {label}", image=self.icons["drive"])
+            if label == selected:
+                self.drives.selection_set(item)
         self.summary.set(f"{len(labels):,} drives  |  {total:,} files  |  {display_size(size)} cataloged")
 
     def schedule_refresh(self, *_):
@@ -556,9 +718,22 @@ class Catalog:
                     category=entry[2], show=str(tags.get("Show") or ""),
                     season=str(tags.get("Season") or ""), episode=str(tags.get("Episode") or ""),
                     has_artwork=bool(row["has_artwork"]),
+                    technical=technical_tags(entry[1], tags) if entry[2] == "TV shows" else (),
+                    year=release_year(tags.get("Date")),
+                    director=str(tags.get("Director") or ""),
                 ))
         if showing_covers:
             self.grid_view.set_results(covers)
+        name = self.category_titles.get(category, category) if tab == 0 else ("", "Duplicate review", "Organized view")[tab]
+        self.library_title.configure(text=name)
+        if showing_covers:
+            count = len(self.grid_view.covers)
+            noun = "shows" if category == "TV shows" and all(isinstance(card, ShowGroup) for card in self.grid_view.covers) else "items"
+            scope = f"across {len(self.drive_labels) - 1} cataloged drives" if selected == "All drives" else f"on {selected}"
+            self.visible_summary.set(f"{count:,} {noun} {scope}")
+        else:
+            self.visible_summary.set(f"{min(len(rows), 2000):,} files  /  {selected}")
+        self.grid_view.sort_control.state(["!disabled"] if showing_covers else ["disabled"])
         self.update_inspector()
         if not self.busy:
             if reviewing:
@@ -566,7 +741,7 @@ class Catalog:
             elif organized:
                 status = "Grouped by category — no files are moved. Available offline."
             elif showing_covers:
-                status = "Open a TV show to browse episodes. Right-click a file for actions."
+                status = f"{selected}  /  {count:,} {noun}"
             else:
                 status = "Double-click a file to see its saved location. Drive catalogs stay available offline."
             if len(rows) > 2000:
@@ -690,7 +865,7 @@ class Catalog:
         if not label or not label.strip():
             return
         label = label.strip()
-        if any(label.casefold() == value.casefold() for value in self.drives["values"]):
+        if any(label.casefold() == value.casefold() for value in self.drive_labels):
             messagebox.showerror("Name already used", "Choose a unique drive name.", parent=self.window)
             return
         self.choose_folder(label)
@@ -781,4 +956,7 @@ class Catalog:
             "Scan in progress", "Quit and discard the unfinished scan?", parent=self.window
         ):
             return
+        if self.search_timer is not None:
+            self.window.after_cancel(self.search_timer)
+            self.search_timer = None
         self.window.destroy()

@@ -10,7 +10,7 @@ from app.domain.media_tags import video_bit_depth
 TAGS = {
     "title": "Title", "artist": "Artist", "album": "Album",
     "album_artist": "Album artist", "track": "Track", "disc": "Disc",
-    "genre": "Genre", "date": "Date", "show": "Show",
+    "genre": "Genre", "date": "Date", "director": "Director", "show": "Show",
     "season_number": "Season", "episode_sort": "Episode",
 }
 IMAGE_SUFFIXES = (".jpg", ".jpeg", ".png", ".webp")
