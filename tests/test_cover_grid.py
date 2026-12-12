@@ -8,21 +8,28 @@ import unittest
 from app.application.service import CatalogService
 from app.infrastructure.database import initialize, open_db
 from app.infrastructure.repository import CatalogRepository
-from app.domain.cover_library import Cover, EPISODE_SORT, ShowGroup, collect_shows, episode_title, ordered_covers
-from app.ui.cover_grid import PAGE_SIZE, render_cover
+from app.domain.cover_library import Cover, EPISODE_SORT, ShowGroup, collect_shows, episode_title, movie_caption, ordered_covers, release_year
+from app.ui.cover_grid import ARTWORK_BATCH_SIZE, render_cover
 
 
 class CoverGridTests(unittest.TestCase):
     def test_sort_uses_metadata_title_and_numeric_size_before_paging(self):
         covers = [Cover(str(i), "Archive" if i % 2 else "Travel",
-                        f"{i}.mkv", f"Film {i:03}", i) for i in range(PAGE_SIZE + 1)]
+                        f"{i}.mkv", f"Film {i:03}", i) for i in range(ARTWORK_BATCH_SIZE + 1)]
         self.assertEqual(ordered_covers(covers, "Title", False), covers)
         by_size = ordered_covers(covers, "File size", True)
-        self.assertEqual(by_size[0].size, PAGE_SIZE)
-        self.assertEqual(by_size[PAGE_SIZE].size, 0)
+        self.assertEqual(by_size[0].size, ARTWORK_BATCH_SIZE)
+        self.assertEqual(by_size[ARTWORK_BATCH_SIZE].size, 0)
         self.assertEqual(ordered_covers(covers, "Drive", False)[0].drive, "Archive")
         self.assertEqual(ordered_covers(covers, "Drive", True)[0].drive, "Travel")
         self.assertEqual(covers[0].path, "0.mkv")
+
+    def test_movie_caption_keeps_year_visible_and_only_uses_a_known_date(self):
+        self.assertEqual(release_year("2024-01-01"), "2024")
+        self.assertEqual(release_year("Y2K"), "")
+        self.assertEqual(movie_caption("Y2K", "2024"), "Y2K (2024)")
+        self.assertEqual(movie_caption("A long movie title with several words", "2024", 20)[-7:], " (2024)")
+        self.assertEqual(movie_caption("Y2K (2024)", "2024"), "Y2K (2024)")
 
     def test_episode_display_name_omits_filename_release_tail_but_keeps_saved_title(self):
         path = "Show.S03E02.Alzado.1080p.10bit.AMZN.WEB-DL.DDP5.1.HEVC.mkv"
@@ -71,7 +78,7 @@ class CoverGridTests(unittest.TestCase):
                              {('B', 'film.mkv'): b'art-b'})
             self.assertEqual(art([]), {})
             with self.assertRaises(ValueError):
-                art([('A', 'film.mkv')] * (PAGE_SIZE + 1))
+                art([('A', 'film.mkv')] * (ARTWORK_BATCH_SIZE + 1))
 
     def test_explicit_picture_scan_caches_a_small_upright_preview(self):
         try:

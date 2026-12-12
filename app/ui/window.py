@@ -11,9 +11,10 @@ from app.application.jobs import BackgroundJob
 from app.infrastructure.manual_media import ShowDetailsRepository, save_file_info
 from app.domain.media_tags import technical_tags
 from app.domain.metadata import CATEGORY_COLUMNS, visible_metadata
-from app.domain.cover_library import Cover, ShowGroup, episode_title
+from app.domain.cover_library import Cover, ShowGroup, episode_title, release_year
 from app.ui.cover_grid import CoverGrid
 from app.ui.library_icons import CATEGORY_ICONS, library_icon
+from app.ui.mac_menus import bind_library_shortcuts, install_mac_menu
 from app.ui.library_preferences import open_preferences, read_preferences, save_preferences
 from app.ui.library_style import configure_library_style
 from app.ui.file_actions import choose_copy_folder, confirm_rename
@@ -100,8 +101,10 @@ class Catalog:
             ttk.Label(hints, text=label, style="SketchFooter.TLabel").pack(side="left")
         body = ttk.Panedwindow(main, orient='horizontal', style='Library.TPanedwindow')
         body.pack(fill='both', expand=True)
+        self.body = body
         sidebar = ttk.Frame(body, padding=(12, 15), style="Source.TFrame")
         body.add(sidebar, weight=0)
+        self.sidebar = sidebar
         ttk.Label(sidebar, text="LIBRARY", style="Source.Caption.TLabel").pack(anchor="w", pady=(0, 6))
         self.navigation = ttk.Treeview(sidebar, show="tree", selectmode="browse",
                                        height=5, style="Source.Treeview")
@@ -153,6 +156,11 @@ class Catalog:
                 categories.add_command(label=category, command=lambda category=category: self.choose_category(category))
         self.library_menu.add_cascade(label="More categories", menu=categories)
         self.library_menu.add_command(label="Preferences...", command=self.edit_preferences)
+        size = tk.Menu(self.library_menu, tearoff=False)
+        size.add_command(label="Larger Covers", command=lambda: self.grid_view.zoom_by(1))
+        size.add_command(label="Smaller Covers", command=lambda: self.grid_view.zoom_by(-1))
+        size.add_command(label="Actual Size", command=lambda: self.grid_view.actual_size())
+        self.library_menu.add_cascade(label="Cover Size", menu=size)
         actions.configure(menu=self.library_menu)
         actions.pack(side="right")
         self.organize = MenuCommand(self.library_menu, 4)
@@ -164,6 +172,7 @@ class Catalog:
         inspector_host = ttk.Frame(body, width=314, style="Inspector.TFrame")
         inspector_host.pack_propagate(False)
         body.add(inspector_host, weight=0)
+        self.inspector_host = inspector_host
         self.file_inspector = ttk.Frame(inspector_host, padding=(12, 10), style="Inspector.TFrame")
         self.show_inspector = ShowInspector(inspector_host, self.icons["tv"], self.show_selected,
                                            self.popup_file_menu, self.edit_batch, lambda: self.grid_view.back())
@@ -195,6 +204,22 @@ class Catalog:
         self.tabs.bind("<<NotebookTabChanged>>", lambda _: self.refresh())
         self.load_drives()
         self.change_inventory_view()
+        bind_library_shortcuts(self)
+        install_mac_menu(self)
+
+    def toggle_sidebar(self):
+        if str(self.sidebar) in self.body.panes():
+            self.body.forget(self.sidebar)
+        else:
+            self.body.insert(0, self.sidebar, weight=0)
+        return "break"
+
+    def toggle_inspector(self):
+        if str(self.inspector_host) in self.body.panes():
+            self.body.forget(self.inspector_host)
+        else:
+            self.body.add(self.inspector_host, weight=0)
+        return "break"
 
     def table(self, title, columns):
         frame = ttk.Frame(self.tabs)
@@ -668,6 +693,8 @@ class Catalog:
                     season=str(tags.get("Season") or ""), episode=str(tags.get("Episode") or ""),
                     has_artwork=bool(row["has_artwork"]),
                     technical=technical_tags(entry[1], tags) if entry[2] == "TV shows" else (),
+                    year=release_year(tags.get("Date")),
+                    director=str(tags.get("Director") or ""),
                 ))
         if showing_covers:
             self.grid_view.set_results(covers)

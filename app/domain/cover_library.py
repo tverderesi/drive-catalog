@@ -23,6 +23,24 @@ class Cover:
     episode: str = ""
     has_artwork: bool = False
     technical: tuple[MediaTag, ...] = ()
+    year: str = ""
+    director: str = ""
+
+
+def release_year(value):
+    """Only use an explicit year or ISO-like date, not an arbitrary number."""
+    match = re.match(r"^([12][0-9]{3})(?:$|-[0-9]{2}-[0-9]{2}$)", str(value).strip())
+    return match[1] if match else ""
+
+
+def movie_caption(title, year, width=24):
+    suffix = f" ({year})" if year else ""
+    if suffix and title.endswith(suffix):
+        title = title[:-len(suffix)]
+    budget = max(5, width - len(suffix))
+    if len(title) > budget:
+        title = title[:budget - 3].rstrip() + "..."
+    return title + suffix
 
 
 def episode_title(path, title, episode):

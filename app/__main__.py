@@ -24,6 +24,13 @@ def self_test():
         window.update_idletasks()
         assert catalog.summary.get().startswith('0 drives')
         assert catalog.app_icon.width() > 0
+        if window.tk.call("tk", "windowingsystem") == "aqua":
+            menu = catalog.native_menu
+            assert menu.entrycget("View", "label") == "View"
+            view_menu = window.nametowidget(menu.entrycget("View", "menu"))
+            assert view_menu.entrycget("Zoom In", "accelerator") == "Command-+"
+            assert view_menu.entrycget("Actual Size", "accelerator") == "Command-0"
+            assert str(menu.entrycget("Window", "menu")).endswith(".window")
         with closing(open_db(database)) as db, db:
             db.execute('INSERT INTO drives VALUES(?,?,?)', ('Sample', temporary, 'test'))
             db.execute('INSERT INTO files VALUES(?,?,?,?,?,?)', ('Sample', 'Example.Show.S02E04.mkv', 5, 'episode:example', 1080, '1080P'))
@@ -42,6 +49,7 @@ def self_test():
         assert show in catalog.grid_view.buttons
         catalog.show_inspector.focus_episodes()
         assert catalog.selected_entry()[1] == 'Example.Show.S02E04.mkv'
+        catalog.grid_view.load_artwork([catalog.grid_view.current_show])
         assert catalog.grid_view.images[show] is not catalog.grid_view.placeholders["TV shows"]
         from app.ui.online_lookup import open_lookup
         dialog = open_lookup(window, catalog.service, 'TV shows', 'Example.Show.S02E04.mkv', {},

@@ -32,12 +32,13 @@ class OnlineMetadataTests(unittest.TestCase):
 
     def test_tmdb_movie_lookup(self):
         response = {'results': [{'id': 42, 'title': 'Test Movie', 'release_date': '2024-01-02', 'overview': 'A movie', 'poster_path': '/poster.jpg'}]}
-        movie = {'title': 'Test Movie', 'original_title': 'Original title', 'release_date': '2024-01-02', 'genres': [{'name': 'Drama'}], 'overview': 'Synopsis'}
+        movie = {'credits': {'crew': [{'job': 'Director', 'name': 'Test Director'}, {'job': 'Writer', 'name': 'Writer'}]}, 'title': 'Test Movie', 'original_title': 'Original title', 'release_date': '2024-01-02', 'genres': [{'name': 'Drama'}], 'overview': 'Synopsis'}
         with patch('app.infrastructure.online_metadata._json', side_effect=[response, movie]) as request, patch('app.infrastructure.online_metadata.artwork_png', return_value=b'poster'):
             matches = search('TMDB', 'Test Movie', 'Movies & videos', '2024', 'secret-token')
             self.assertIn('year=2024', request.call_args.args[0])
             fields, image = details(matches[0], 'Movies & videos', token='secret-token')
         self.assertEqual(fields['Title'], 'Test Movie')
+        self.assertEqual(fields['Director'], 'Test Director')
         self.assertEqual(fields['Genre'], 'Drama')
         self.assertEqual(fields['Source URL'], 'https://www.themoviedb.org/movie/42')
         self.assertEqual(image, b'poster')
