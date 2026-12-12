@@ -5,6 +5,7 @@ import tkinter as tk
 from tkinter import ttk
 
 from app.domain.cover_library import SORT_KEYS, ShowGroup, collect_shows, ordered_covers
+from app.ui.generated_posters import generated_poster
 from app.ui.library_icons import CATEGORY_ICONS, library_icon
 
 PAGE_SIZE = 24
@@ -55,6 +56,7 @@ class CoverGrid(ttk.Frame):
         self.covers = []
         self.groups = {}
         self.on_show_enter = on_show_enter
+        self.generated_covers = True
         self.page = 0
         self.selected_item = None
         self.buttons = {}
@@ -107,7 +109,7 @@ class CoverGrid(ttk.Frame):
         tile.put("#edf3fb", to=(0, 0, *ART_SIZE))
         tile.put("#dce9f9", to=(0, 96, ART_SIZE[0], ART_SIZE[1]))
         mark = library_icon(self, icon, scale=3)
-        tile.tk.call(tile, "copy", mark, "-to", 42, 38)
+        tile.tk.call(tile, "copy", mark, "-to", (ART_SIZE[0] - mark.width()) // 2, 38)
         return tile
 
     def bind_scroll(self, widget):
@@ -200,6 +202,11 @@ class CoverGrid(ttk.Frame):
                     tile.tk.call(tile, "copy", image, "-to", (ART_SIZE[0] - image.width()) // 2,
                                  (ART_SIZE[1] - image.height()) // 2)
                     image = tile
+                if image is None and self.generated_covers:
+                    identity = f"show:{cover.key}" if grouped else f"file:{cover.drive}\0{cover.path}"
+                    data = generated_poster(identity, ART_SIZE)
+                    if data is not None:
+                        image = tk.PhotoImage(master=self, data=data, format="png")
                 self.images[item] = image or fallback
                 if grouped:
                     count = cover.episode_count
@@ -218,7 +225,7 @@ class CoverGrid(ttk.Frame):
                 title_label = ttk.Label(tile, text=title, style="Poster.Title.TLabel")
                 title_label.pack(anchor="w", pady=(5, 0))
                 subtitle_label = ttk.Label(tile, text=self.truncate(subtitle), style="Poster.Hint.TLabel")
-                subtitle_label.pack(anchor="w", pady=(1, 3))
+                subtitle_label.pack(anchor="w", pady=(1, 1))
                 for label in (title_label, subtitle_label):
                     label.bind("<Button-1>", lambda _, action=action: action())
                     label.bind("<Button-3>", lambda event, cover=cover: self.context_menu(event, cover))
@@ -292,8 +299,10 @@ class CoverGrid(ttk.Frame):
             self.canvas.yview_moveto((y1 - self.canvas.winfo_height()) / height)
 
     def resize(self, event):
-        self.canvas.itemconfigure(self.cards_window, width=event.width)
-        self.layout(event.width)
+        width = max(1, event.width - 8)
+        self.canvas.itemconfigure(self.cards_window, width=width)
+        self.canvas.coords(self.cards_window, -2, 2)
+        self.layout(width)
 
     def layout(self, width):
         columns = max(1, min(4, width // 138))
@@ -303,4 +312,4 @@ class CoverGrid(ttk.Frame):
             self.cards.columnconfigure(index, weight=int(index < columns), uniform="covers")
         self.columns = columns
         for index, (tile, _, _) in enumerate(self.tiles.values()):
-            tile.grid(row=index // columns, column=index % columns, padx=3, pady=4, sticky="n")
+            tile.grid(row=index // columns, column=index % columns, padx=3, pady=3, sticky="n")

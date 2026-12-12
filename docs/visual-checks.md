@@ -1,0 +1,21 @@
+# Library screen checks
+
+At a fixed 1108×710 client area, compare the actual app with the approved
+sketch using the same synthetic sample library and cover art. The fixture
+creates a temporary SQLite catalog; it never opens your real catalog or sends
+data to another service.
+
+On Linux, open a test X11 display and install Pillow and ImageMagick. Then:
+
+```sh
+python -m tests.screen_catalog --sketch /path/to/approved-design.png \
+  --output /tmp/drive-catalog-screens --require-pixel-match
+```
+
+The harness captures the grouped view, a season change, descending sort, a
+drive filter, a 900×550 window, and an empty search. It checks behavior before
+capturing each state; the final JSON and heatmap compare all RGB pixels at
+the sketch viewport. The X11 capture excludes the OS window frame. A strict
+run exits nonzero for any mismatch. A successful behavior check is not a
+successful visual match. Use the same operating system, rendering settings,
+and fixture for repeatable comparisons.

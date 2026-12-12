@@ -42,7 +42,7 @@ def self_test():
         assert show in catalog.grid_view.buttons
         catalog.show_inspector.focus_episodes()
         assert catalog.selected_entry()[1] == 'Example.Show.S02E04.mkv'
-        assert catalog.grid_view.images[show] is catalog.grid_view.placeholders["TV shows"]
+        assert catalog.grid_view.images[show] is not catalog.grid_view.placeholders["TV shows"]
         from app.ui.online_lookup import open_lookup
         dialog = open_lookup(window, catalog.service, 'TV shows', 'Example.Show.S02E04.mkv', {},
                              lambda *_: None, lambda: '', lambda _: None)

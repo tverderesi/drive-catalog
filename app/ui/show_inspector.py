@@ -21,7 +21,7 @@ class ShowInspector(ttk.Frame):
         self.on_bulk = on_bulk
         self.on_back = on_back
         ttk.Label(self, text="SHOW DETAILS", style="Inspector.Caption.TLabel").pack(anchor="w", pady=(0, 9))
-        hero = ttk.Frame(self, style="Show.TFrame", padding=(14, 15))
+        hero = ttk.Frame(self, style="Show.TFrame", padding=(14, 17))
         hero.pack(fill="x")
         self.title = ttk.Label(hero, style="Show.Title.TLabel", image=icon, compound="left", wraplength=240)
         self.title.pack(anchor="w")
@@ -31,7 +31,7 @@ class ShowInspector(ttk.Frame):
         self.artwork_hint.pack(anchor="w", pady=(3, 0), padx=(24, 0))
 
         controls = ttk.Frame(self, style="Inspector.TFrame")
-        controls.pack(fill="x", pady=(12, 6))
+        controls.pack(fill="x", pady=(14, 8))
         ttk.Label(controls, text="Episodes", style="Inspector.Title.TLabel").pack(side="left")
         self.season = tk.StringVar(value=ALL)
         self.season_filter = ttk.Combobox(controls, textvariable=self.season, state="readonly", width=12)
@@ -47,10 +47,10 @@ class ShowInspector(ttk.Frame):
         self.actions.pack(side="right", padx=(5, 0))
         self.hint = ttk.Label(self, text="Right-click or Shift+F10 for file actions.",
                               style="Inspector.Hint.TLabel", wraplength=240)
-        self.hint.pack(side="bottom", anchor="w", pady=(5, 0))
+        self.hint.pack_forget()
 
         rows = ttk.Frame(self, style="Inspector.TFrame")
-        rows.pack(fill="both", expand=True)
+        rows.pack(fill="x")
         self.table = ttk.Treeview(rows, columns=("episode", "title", "action"), show="",
                                   selectmode="extended", height=6, style="Episode.Treeview")
         for name, width in (("episode", 50), ("title", 181), ("action", 25)):
@@ -67,6 +67,8 @@ class ShowInspector(ttk.Frame):
                 bar.pack(side="right", fill="y", before=self.table)
             bar.set(first, last)
         self.table.configure(yscrollcommand=scroll_position)
+        ttk.Separator(self, style="Library.Horizontal.TSeparator").pack(fill="x", pady=(10, 0))
+        self.hint.pack(anchor="w", pady=(9, 0))
         self.table.bind("<<TreeviewSelect>>", lambda _: self.update_selection())
         self.table.bind("<Escape>", lambda _: self.on_back())
         self.table.bind("<Return>", self.open_current)
@@ -106,12 +108,13 @@ class ShowInspector(ttk.Frame):
             if season != ALL and season_label(cover) != season:
                 continue
             season_key, episode_key, *_ = episode_order(cover)
-            number = f"{episode_key[1]:02d}" if episode_key[0] == 0 else "-"
+            number = f"E{episode_key[1]:02d}" if episode_key[0] == 0 else "-"
             if season == ALL and season_key[0] == 0 and episode_key[0] == 0:
                 number = f"S{season_key[1]}E{number}"
             item = self.table.insert("", "end", values=(number, f"{cover.title}\n{cover.drive}", "..."),
                                      tags=("stripe",) if position % 2 else ())
             self.visible_rows[item] = cover.item
+        self.table.configure(height=max(1, min(len(self.visible_rows), 3)))
         self.update_selection()
 
     def selection(self):

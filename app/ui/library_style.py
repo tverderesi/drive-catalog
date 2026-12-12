@@ -1,4 +1,6 @@
 """Presentation styles for the classic desktop library."""
+from io import BytesIO
+import tkinter as tk
 from tkinter import font
 
 BACKGROUND = "#f6f8fb"
@@ -26,6 +28,10 @@ def configure_library_style(style):
                     bordercolor="#e2eaf6", lightcolor="#e2eaf6", darkcolor="#e2eaf6", arrowsize=9)
     style.configure("Library.Search.TEntry", fieldbackground="#ffffff", foreground=INK,
                     bordercolor="#dadee9", lightcolor="#ffffff", darkcolor="#ffffff", padding=(8, 5))
+    style.configure("SketchFooter.TFrame", background="#f5f8fc")
+    style.configure("SketchFooter.TLabel", background="#f5f8fc", foreground=MUTED, font=(family, 9))
+    style.configure("Shortcut.TLabel", background="#e7eef7", foreground="#38546f",
+                    font=(family, 8, "bold"), padding=(5, 3))
     style.configure("Gallery.TFrame", background="#ffffff")
     style.configure("Gallery.TLabel", background="#ffffff", foreground=MUTED, font=(family, 10))
     style.configure("Gallery.Title.TLabel", background="#ffffff", foreground=INK, font=(family, 25, "bold"))
@@ -58,14 +64,14 @@ def configure_library_style(style):
     style.configure("Inspector.Title.TLabel", background=PANEL, foreground=INK,
                     font=(family, 14, "bold"))
     style.configure("Source.Treeview", background=SIDEBAR, fieldbackground=SIDEBAR,
-                    foreground=INK, borderwidth=0, bordercolor=SIDEBAR, lightcolor=SIDEBAR, darkcolor=SIDEBAR, rowheight=31, padding=0)
+                    foreground=INK, borderwidth=0, bordercolor=SIDEBAR, lightcolor=SIDEBAR, darkcolor=SIDEBAR, rowheight=36, indent=10, padding=0)
     style.configure("Library.Treeview", background="white", fieldbackground="white",
                     foreground=INK, rowheight=24)
     style.configure("Library.Treeview.Heading", background="#e7ebf0", foreground=INK,
                     padding=(6, 4), relief="flat")
     style.map("Source.Treeview", background=[("selected", "#d6e7fc")], foreground=[("selected", "#1c5597")])
     style.configure("Episode.Treeview", background=PANEL, fieldbackground=PANEL,
-                    foreground=INK, rowheight=42, borderwidth=0, bordercolor=PANEL, lightcolor=PANEL, darkcolor=PANEL, padding=0)
+                    foreground=INK, rowheight=66, borderwidth=0, bordercolor=PANEL, lightcolor=PANEL, darkcolor=PANEL, padding=0)
     style.configure("Episode.Treeview.Heading", background=PANEL, foreground=MUTED, borderwidth=0)
     style.map("Episode.Treeview", background=[("selected", "#e3efff")], foreground=[("selected", "#154d89")])
     for name in ("Library.Treeview",):
@@ -79,3 +85,29 @@ def configure_library_style(style):
         style.configure(f"{stem}.Hint.TLabel", background=color, foreground=MUTED, font=(family, 9))
     style.configure("PosterFooter.TFrame", background="#ffffff")
     style.configure("PosterFooter.TLabel", background="#ffffff", foreground=MUTED, font=(family, 9))
+    for name, color, border in (("Show", "#e8f0fc", None), ("ActivePoster", "#e8f1ff", "#8ab3ec")):
+        round_frame(style, name, color, border)
+
+
+def round_frame(style, name, color, border):
+    try:
+        from PIL import Image, ImageDraw
+    except ImportError:
+        return
+    # Stretch the center of a tiny antialiased frame and preserve its corners.
+    side = 25
+    source = Image.new("RGBA", (side * 4, side * 4))
+    draw = ImageDraw.Draw(source)
+    draw.rounded_rectangle((0, 0, side * 4 - 1, side * 4 - 1), radius=36,
+                           fill=color, outline=border, width=5)
+    png = BytesIO()
+    source.resize((side, side), Image.Resampling.LANCZOS).save(png, "PNG")
+    root = style.master._root()
+    image = tk.PhotoImage(master=root, data=png.getvalue(), format="png")
+    if not hasattr(root, "_library_style_assets"):
+        root._library_style_assets = []
+    root._library_style_assets.append(image)
+    element = f"{name}.sketchBackground"
+    if element not in style.element_names():
+        style.element_create(element, "image", image, border=(10, 10, 10, 10), sticky="nsew")
+    style.layout(f"{name}.TFrame", [(element, {"sticky": "nsew"})])
