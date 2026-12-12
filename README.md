@@ -45,6 +45,13 @@ Select a movie or TV episode and choose **Look up online…** in the file inspec
 
 Lookups are opt-in. Nothing is automatically matched, overwritten, or downloaded during a scan.
 
+## Library Sync
+
+Pick a shared folder and publish each device's snapshot. Other computers can
+browse those catalogs read-only. Local mount paths, private notes, credentials
+and actual media stay on the publishing device. Read the
+[Library Sync guide](docs/library-sync.md) before sharing a folder.
+
 ## Trakt
 
 Choose **Integrations → Trakt watched history** to read watched movies and TV episodes using your own Trakt application client ID and OAuth access token. The read is explicit, requires no Drive Catalog file access, and shows the results in a separate window. Results are not persisted; credentials are saved only if you explicitly use [Preferences → Connections](docs/connections.md). This is not a local watched-state import or scrobbling integration. See the [connector notes](docs/trakt-watched-connector.md).

@@ -26,6 +26,7 @@ from app.ui.file_actions import choose_copy_folder, confirm_rename
 from app.ui.manual_show_editor import open_show_editor
 from app.ui.metadata_editor import edit_metadata, edit_metadata_batch
 from app.ui.show_inspector import ShowInspector
+from app.ui.synced_catalog import open_synced_catalog
 from app.ui.trakt_dialog import open_trakt
 from app.ui.online_lookup import open_lookup
 
@@ -192,6 +193,7 @@ class Catalog:
         self.library_menu.add_cascade(label="More categories", menu=categories)
         self.library_menu.add_command(label="Drive labels…", command=self.manage_drive_labels)
         self.library_menu.add_command(label="Preferences...", command=self.edit_preferences)
+        self.library_menu.add_command(label="Library Sync...", command=self.open_sync_window)
         size = library_menu(self.library_menu)
         size.add_command(label="Larger Covers", command=lambda: self.grid_view.zoom_by(1))
         size.add_command(label="Smaller Covers", command=lambda: self.grid_view.zoom_by(-1))
@@ -429,6 +431,15 @@ class Catalog:
         self.search_entry.focus_set()
         self.search_entry.selection_range(0, "end")
         return "break"
+
+    def open_sync_window(self):
+        if self.busy:
+            return
+        active = getattr(self, "sync_window", None)
+        if active is not None and active.winfo_exists():
+            active.lift()
+            return
+        self.sync_window = open_synced_catalog(self.window, self.service.database)
 
     def open_trakt_history(self):
         return open_trakt(self.window, saved_credentials=lambda: self.connections.read("trakt"))
