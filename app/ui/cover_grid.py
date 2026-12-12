@@ -6,7 +6,6 @@ from tkinter import ttk
 
 from app.domain.cover_library import SORT_KEYS, ShowGroup, collect_shows, ordered_covers
 from app.ui.library_icons import CATEGORY_ICONS, library_icon
-from app.ui.library_style import PANEL
 
 PAGE_SIZE = 24
 ART_SIZE = (122, 168)
@@ -46,8 +45,8 @@ def render_cover(master, blob, *, poster=False):
 
 
 class CoverGrid(ttk.Frame):
-    def __init__(self, parent, artwork, on_select, on_open, on_menu, on_show_enter):
-        super().__init__(parent, style="Inspector.TFrame")
+    def __init__(self, parent, header, artwork, on_select, on_open, on_menu, on_show_enter):
+        super().__init__(parent, style="Gallery.TFrame")
         self.artwork = artwork
         self.on_select = on_select
         self.on_open = on_open
@@ -61,33 +60,39 @@ class CoverGrid(ttk.Frame):
         self.buttons = {}
         self.images = {}
         self.columns = 0
-        controls = ttk.Frame(self, style="Inspector.TFrame", padding=(8, 6))
-        controls.pack(fill="x")
-        ttk.Label(controls, text="Sort covers", style="Inspector.TLabel").pack(side="left")
+        self.tiles = {}
         self.sort_by = tk.StringVar(value=SORT_KEYS[0])
-        self.sort_control = ttk.Combobox(controls, textvariable=self.sort_by, values=SORT_KEYS,
-                                         state="readonly", width=15)
-        self.sort_control.pack(side="left", padx=5)
-        self.sort_control.bind("<<ComboboxSelected>>", lambda _: self.reorder())
         self.descending = tk.BooleanVar()
-        ttk.Checkbutton(controls, text="Descending", variable=self.descending,
-                        command=self.reorder).pack(side="left")
-        self.canvas_section = ttk.Frame(self, style="Inspector.TFrame")
-        footer = ttk.Frame(self, style="Inspector.TFrame", padding=(8, 4))
+        self.sort_label = tk.StringVar(value="Sort: Title")
+        self.sort_control = ttk.Menubutton(header, textvariable=self.sort_label, style="Library.Menu.TMenubutton")
+        sort_menu = tk.Menu(self.sort_control, tearoff=False)
+        for kind in SORT_KEYS:
+            sort_menu.add_radiobutton(label=kind, variable=self.sort_by, value=kind, command=self.reorder)
+        sort_menu.add_separator()
+        sort_menu.add_checkbutton(label="Descending", variable=self.descending, command=self.reorder)
+        self.sort_control.configure(menu=sort_menu)
+        self.canvas_section = ttk.Frame(self, style="Gallery.TFrame")
+        footer = ttk.Frame(self, style="Gallery.TFrame", padding=(8, 4))
         footer.pack(fill="x", side="bottom")
-        self.prev = ttk.Button(footer, text="Previous", command=lambda: self.turn_page(-1))
+        self.prev = ttk.Button(footer, text="Previous", style="Library.Tool.TButton", command=lambda: self.turn_page(-1))
         self.prev.pack(side="left")
-        self.next = ttk.Button(footer, text="Next", command=lambda: self.turn_page(1))
+        self.next = ttk.Button(footer, text="Next", style="Library.Tool.TButton", command=lambda: self.turn_page(1))
         self.next.pack(side="right")
-        self.count = ttk.Label(footer, style="Inspector.Hint.TLabel")
+        self.count = ttk.Label(footer, style="PosterFooter.TLabel")
         self.count.pack(expand=True)
         self.canvas_section.pack(fill="both", expand=True)
-        self.canvas = tk.Canvas(self.canvas_section, background=PANEL, highlightthickness=0, borderwidth=0)
+        self.canvas = tk.Canvas(self.canvas_section, background="#ffffff", highlightthickness=0, borderwidth=0)
         scrollbar = ttk.Scrollbar(self.canvas_section, orient="vertical", command=self.canvas.yview)
-        scrollbar.pack(side="right", fill="y")
-        self.canvas.configure(yscrollcommand=scrollbar.set, yscrollincrement=22)
         self.canvas.pack(side="left", fill="both", expand=True)
-        self.cards = ttk.Frame(self.canvas, style="Inspector.TFrame", padding=4)
+        def scroll_position(first, last):
+            if float(first) <= 0 and float(last) >= 1:
+                if scrollbar.winfo_manager():
+                    scrollbar.pack_forget()
+            elif not scrollbar.winfo_manager():
+                scrollbar.pack(side="right", fill="y", before=self.canvas)
+            scrollbar.set(first, last)
+        self.canvas.configure(yscrollcommand=scroll_position, yscrollincrement=22)
+        self.cards = ttk.Frame(self.canvas, style="Gallery.TFrame", padding=(6, 4))
         self.cards_window = self.canvas.create_window(0, 0, window=self.cards, anchor="nw")
         self.cards.bind("<Configure>", lambda _: self.canvas.configure(scrollregion=self.canvas.bbox("all")))
         self.canvas.bind("<Configure>", self.resize)
@@ -123,6 +128,7 @@ class CoverGrid(ttk.Frame):
         self.reorder()
 
     def reorder(self):
+        self.sort_label.set(f"Sort: {self.sort_by.get()}" + (" (desc.)" if self.descending.get() else ""))
         self.covers = ordered_covers(self.files, self.sort_by.get(), self.descending.get())
         self.page = 0
         if self.current_show:
@@ -150,12 +156,20 @@ class CoverGrid(ttk.Frame):
             self.render_page()
 
     def select(self, item):
-        if self.selected_item in self.buttons:
-            self.buttons[self.selected_item].configure(style="Cover.TButton")
+        self.paint_tile(self.selected_item, False)
         self.selected_item = item
-        if item in self.buttons:
-            self.buttons[item].configure(style="SelectedCover.TButton")
+        self.paint_tile(item, True)
         self.on_select()
+
+    def paint_tile(self, item, selected):
+        if item not in self.tiles:
+            return
+        frame, title, subtitle = self.tiles[item]
+        stem = "ActivePoster" if selected else "Poster"
+        frame.configure(style=f"{stem}.TFrame")
+        title.configure(style=f"{stem}.Title.TLabel")
+        subtitle.configure(style=f"{stem}.Hint.TLabel")
+        self.buttons[item].configure(style=f"{stem}.TButton")
 
     def render_page(self):
         previous = self.selected_item if isinstance(self.selected_item, tuple) else None
@@ -163,6 +177,7 @@ class CoverGrid(ttk.Frame):
         for widget in self.cards.winfo_children():
             widget.destroy()
         self.buttons.clear()
+        self.tiles.clear()
         self.images.clear()
         start = self.page * PAGE_SIZE
         page_covers = self.covers[start:start + PAGE_SIZE]
@@ -196,8 +211,19 @@ class CoverGrid(ttk.Frame):
                     action = lambda item=item: self.select(item)
                     open_action = lambda _, item=item: self.open(item)
                 title = self.truncate(cover.title)
-                button = ttk.Button(self.cards, text=f"{title}\n{self.truncate(subtitle)}",
-                                    image=self.images[item], compound="top", style="Cover.TButton", command=action)
+                tile = ttk.Frame(self.cards, style="Poster.TFrame", padding=5)
+                button = ttk.Button(tile, text=f"{title}\n{self.truncate(subtitle)}", image=self.images[item],
+                                    compound="image", style="Poster.TButton", command=action)
+                button.pack(anchor="w")
+                title_label = ttk.Label(tile, text=title, style="Poster.Title.TLabel")
+                title_label.pack(anchor="w", pady=(5, 0))
+                subtitle_label = ttk.Label(tile, text=self.truncate(subtitle), style="Poster.Hint.TLabel")
+                subtitle_label.pack(anchor="w", pady=(1, 3))
+                for label in (title_label, subtitle_label):
+                    label.bind("<Button-1>", lambda _, action=action: action())
+                    label.bind("<Button-3>", lambda event, cover=cover: self.context_menu(event, cover))
+                    self.bind_scroll(label)
+                self.tiles[item] = (tile, title_label, subtitle_label)
                 if not grouped:
                     button.bind("<Double-1>", open_action)
                 button.bind("<Return>", open_action)
@@ -214,7 +240,7 @@ class CoverGrid(ttk.Frame):
                 self.buttons[item] = button
         else:
             ttk.Label(self.cards, text="Try another search or category.",
-                      style="Inspector.Hint.TLabel").grid(padx=10, pady=14, sticky="w")
+                      style="PosterFooter.TLabel").grid(padx=10, pady=14, sticky="w")
         self.columns = 0
         self.layout(self.canvas.winfo_width())
         self.canvas.yview_moveto(0)
@@ -258,8 +284,8 @@ class CoverGrid(ttk.Frame):
         height = self.cards.winfo_height()
         top = self.canvas.canvasy(0)
         bottom = top + self.canvas.winfo_height()
-        y0 = button.winfo_y()
-        y1 = y0 + button.winfo_height()
+        y0 = button.master.winfo_y()
+        y1 = y0 + button.master.winfo_height()
         if height > 1 and y0 < top:
             self.canvas.yview_moveto(y0 / height)
         elif height > 1 and y1 > bottom:
@@ -270,11 +296,11 @@ class CoverGrid(ttk.Frame):
         self.layout(event.width)
 
     def layout(self, width):
-        columns = max(1, width // 145)
+        columns = max(1, min(4, width // 138))
         if columns == self.columns:
             return
         for index in range(max(columns, self.columns)):
             self.cards.columnconfigure(index, weight=int(index < columns), uniform="covers")
         self.columns = columns
-        for index, button in enumerate(self.buttons.values()):
-            button.grid(row=index // columns, column=index % columns, padx=4, pady=4, sticky="nsew")
+        for index, (tile, _, _) in enumerate(self.tiles.values()):
+            tile.grid(row=index // columns, column=index % columns, padx=3, pady=4, sticky="n")

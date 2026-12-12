@@ -13,7 +13,7 @@ def season_label(cover):
 
 class ShowInspector(ttk.Frame):
     def __init__(self, parent, icon, on_open, on_menu, on_bulk, on_back):
-        super().__init__(parent, style="Inspector.TFrame", padding=(12, 8))
+        super().__init__(parent, style="Inspector.TFrame", padding=(17, 17))
         self.group = None
         self.visible_rows = {}
         self.on_open = on_open
@@ -21,12 +21,14 @@ class ShowInspector(ttk.Frame):
         self.on_bulk = on_bulk
         self.on_back = on_back
         ttk.Label(self, text="SHOW DETAILS", style="Inspector.Caption.TLabel").pack(anchor="w", pady=(0, 9))
-        hero = ttk.Frame(self, style="Show.TFrame", padding=(11, 9))
+        hero = ttk.Frame(self, style="Show.TFrame", padding=(14, 15))
         hero.pack(fill="x")
         self.title = ttk.Label(hero, style="Show.Title.TLabel", image=icon, compound="left", wraplength=240)
         self.title.pack(anchor="w")
         self.subtitle = ttk.Label(hero, style="Show.Hint.TLabel")
-        self.subtitle.pack(anchor="w", pady=(4, 0))
+        self.subtitle.pack(anchor="w", pady=(4, 0), padx=(24, 0))
+        self.artwork_hint = ttk.Label(hero, style="Show.Hint.TLabel")
+        self.artwork_hint.pack(anchor="w", pady=(3, 0), padx=(24, 0))
 
         controls = ttk.Frame(self, style="Inspector.TFrame")
         controls.pack(fill="x", pady=(12, 6))
@@ -49,20 +51,27 @@ class ShowInspector(ttk.Frame):
 
         rows = ttk.Frame(self, style="Inspector.TFrame")
         rows.pack(fill="both", expand=True)
-        self.table = ttk.Treeview(rows, columns=("episode", "title", "drive"), show="headings",
-                                  selectmode="extended", height=6, style="Library.Treeview")
-        for name, label, width in (("episode", "Ep.", 43), ("title", "Episode", 139), ("drive", "Drive", 73)):
-            self.table.heading(name, text=label)
-            self.table.column(name, width=width, minwidth=30, stretch=name == "title")
-        self.table.tag_configure("stripe", background="#eef4fc")
+        self.table = ttk.Treeview(rows, columns=("episode", "title", "action"), show="",
+                                  selectmode="extended", height=6, style="Episode.Treeview")
+        for name, width in (("episode", 50), ("title", 181), ("action", 25)):
+            self.table.column(name, width=width, minwidth=18, stretch=name == "title",
+                              anchor="w" if name == "title" else "center")
+        self.table.tag_configure("stripe", background="#f8fafd")
         bar = ttk.Scrollbar(rows, command=self.table.yview)
-        self.table.configure(yscrollcommand=bar.set)
-        bar.pack(side="right", fill="y")
         self.table.pack(fill="both", expand=True)
+        def scroll_position(first, last):
+            if float(first) <= 0 and float(last) >= 1:
+                if bar.winfo_manager():
+                    bar.pack_forget()
+            elif not bar.winfo_manager():
+                bar.pack(side="right", fill="y", before=self.table)
+            bar.set(first, last)
+        self.table.configure(yscrollcommand=scroll_position)
         self.table.bind("<<TreeviewSelect>>", lambda _: self.update_selection())
         self.table.bind("<Escape>", lambda _: self.on_back())
         self.table.bind("<Return>", self.open_current)
         self.table.bind("<Double-1>", self.open_at)
+        self.table.bind("<Button-1>", self.action_at)
         self.table.bind("<Button-3>", self.popup_at)
         self.table.bind("<Shift-F10>", lambda _: self.on_menu(self.table.winfo_rootx() + 12,
                                                                self.table.winfo_rooty() + 25))
@@ -82,6 +91,7 @@ class ShowInspector(ttk.Frame):
         self.title.configure(text=f"  {group.title}")
         self.subtitle.configure(text=f"{count} {'episode' if count == 1 else 'episodes'}  /  "
                                      f"{drives} {'drive' if drives == 1 else 'drives'}")
+        self.artwork_hint.configure(text="Artwork cached offline" if group.artwork else "No cached artwork")
         seasons = tuple(dict.fromkeys(season_label(cover) for cover in group.episodes))
         self.season_filter.configure(values=(ALL, *seasons))
         if group.key != old_key or self.season.get() not in (ALL, *seasons):
@@ -99,7 +109,7 @@ class ShowInspector(ttk.Frame):
             number = f"{episode_key[1]:02d}" if episode_key[0] == 0 else "-"
             if season == ALL and season_key[0] == 0 and episode_key[0] == 0:
                 number = f"S{season_key[1]}E{number}"
-            item = self.table.insert("", "end", values=(number, cover.title, cover.drive),
+            item = self.table.insert("", "end", values=(number, f"{cover.title}\n{cover.drive}", "..."),
                                      tags=("stripe",) if position % 2 else ())
             self.visible_rows[item] = cover.item
         self.update_selection()
@@ -134,6 +144,10 @@ class ShowInspector(ttk.Frame):
             self.table.selection_set(item)
             self.on_open()
         return "break"
+
+    def action_at(self, event):
+        if self.table.identify_column(event.x) == "#3":
+            return self.popup_at(event)
 
     def popup_at(self, event):
         item = self.table.identify_row(event.y)
