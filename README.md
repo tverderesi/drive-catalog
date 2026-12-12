@@ -4,7 +4,7 @@ Drive Catalog indexes external drives so you can find files, browse media metada
 
 ## Screenshots
 
-**Inventory** shows which drive each file is on and lets you filter by file type.
+**Inventory** opens in Covers. Switch to List for the table shown below.
 
 ![Inventory showing nine sample files across the Archive and Portable drives](docs/screenshots/inventory.jpg)
 
@@ -20,7 +20,8 @@ Use **Install media tools** to set up optional FFmpeg and Pillow support. The sc
 
 ## Media library interface
 
-- Browse media categories in the left sidebar, with context-specific columns (TV show, season, episode, title, duration, and more), sortable headers, and a file inspector with saved artwork.
+- Browse the sortable cover grid, or switch Inventory to List for the detailed table. Covers use cached artwork and work with drives unplugged. Rescan with Pillow available to cache thumbnails for cataloged pictures. Missing artwork gets a placeholder.
+- Use the library and device filters in the left sidebar, with context-specific columns (TV show, season, episode, title, duration, and more), sortable headers, and a file inspector with saved artwork.
 - Edit catalog metadata and category from the file inspector. Corrections persist across rescans and organizer moves; original media tags are not overwritten.
 - Move a selected file to the operating system Trash / Recycle Bin after confirming its full path. Unavailable recycling or changed/offline files produce an error rather than a permanent deletion attempt.
 - Physical organization previews loose files and single-category folders. Folders with multiple files move together; a folder containing exactly one file is flattened, and the source folder is removed only if empty. Existing targets and mixed/music folders are skipped. Successful moves remove the original path.
