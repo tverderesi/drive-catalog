@@ -77,7 +77,9 @@ class Catalog:
         search_box.pack(side="right")
         search_icon = ttk.Label(search_box, image=self.icons["search"], style="SearchBox.TLabel")
         search_icon.pack(side="left", padx=(2, 5))
-        self.search_entry = ttk.Entry(search_box, textvariable=self.search, width=25, style="Library.Search.TEntry")
+        self.search_entry = tk.Entry(search_box, textvariable=self.search, width=25, font="TkDefaultFont",
+                                     background="#ffffff", foreground="#182331", insertbackground="#182331",
+                                     highlightthickness=0, borderwidth=0, relief="flat")
         self.search_entry.pack(side="left")
         search_hint = ttk.Label(search_box, text="⌘F" if window.tk.call("tk", "windowingsystem") == "aqua" else "Ctrl F",
                                 style="SearchBox.Hint.TLabel")

@@ -29,10 +29,6 @@ def configure_library_style(style):
     style.configure("SearchBox.TLabel", background="#ffffff", foreground=MUTED)
     style.configure("SearchBox.Hint.TLabel", background="#ffffff", foreground=MUTED,
                     font=(family, 8, "bold"))
-    style.layout("Library.Search.TEntry", [("Entry.padding", {"sticky": "nsew",
-                 "children": [("Entry.textarea", {"sticky": "nsew"})]})])
-    style.configure("Library.Search.TEntry", fieldbackground="#ffffff", foreground=INK,
-                    bordercolor="#dadee9", lightcolor="#ffffff", darkcolor="#ffffff", borderwidth=0, relief="flat", padding=(1, 3))
     style.configure("SketchFooter.TFrame", background="#f5f8fc")
     style.configure("SketchFooter.TLabel", background="#f5f8fc", foreground=MUTED, font=(family, 9))
     style.configure("Shortcut.TLabel", background="#e7eef7", foreground="#38546f",
