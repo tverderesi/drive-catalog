@@ -6,25 +6,27 @@ from tkinter import filedialog, messagebox, ttk
 
 from app.domain.manual_media import KEEP, REMOVE, ShowDetails
 from app.infrastructure.local_cover import read_local_cover
+from app.ui import dialog_style as ui
 
 
 class ArtworkEditor(ttk.Frame):
     """Use action=KEEP until the user explicitly chooses or removes a cover."""
 
     def __init__(self, parent, *, existing=None, fallback="Automatic artwork"):
-        super().__init__(parent)
+        super().__init__(parent, style="Dialog.TFrame")
         self.action = KEEP
         self.existing = existing
         self.fallback = fallback
-        self.preview = ttk.Label(self)
-        self.preview.pack(anchor="w")
-        self.summary = ttk.Label(self)
-        self.summary.pack(anchor="w", pady=(4, 5))
-        actions = ttk.Frame(self)
-        actions.pack(anchor="w")
-        ttk.Button(actions, text="Choose cover…", command=self.choose).pack(side="left")
-        ttk.Button(actions, text="Remove cover", command=self.remove).pack(side="left", padx=6)
-        ttk.Button(actions, text="Keep current", command=self.keep).pack(side="left")
+        self.preview = ui.label(self)
+        self.preview.grid(row=0, column=0, rowspan=3, sticky="nw", padx=(0, 14))
+        self.summary = ui.label(self)
+        ui.label(self, kind="Section", text="Cover artwork").grid(row=0, column=1, sticky="nw")
+        self.summary.grid(row=1, column=1, sticky="nw", pady=(4, 8))
+        actions = ui.frame(self)
+        actions.grid(row=2, column=1, sticky="nw")
+        ui.button(actions, text="Choose cover", command=self.choose).pack(side="left")
+        ui.button(actions, text="Remove cover", command=self.remove).pack(side="left", padx=6)
+        ui.button(actions, text="Keep current", command=self.keep).pack(side="left")
         self.render()
 
     def render(self):
@@ -72,29 +74,30 @@ class ArtworkEditor(ttk.Frame):
 def open_show_editor(parent, existing, fallback_title, on_save):
     """on_save(ShowDetails, artwork_action) writes catalog state if desired."""
     details = existing or ShowDetails()
-    panel = tk.Toplevel(parent)
-    panel.title("Show Info")
-    panel.transient(parent)
-    panel.grab_set()
-    frame = ttk.Frame(panel, padding=16)
+    panel, close = ui.dialog(parent, "Show Info", geometry="610x560", minsize=(570, 490))
+    frame = ui.frame(panel, padding=20)
     frame.pack(fill="both", expand=True)
-    ttk.Label(frame, text="Edit show information", style="Inspector.Title.TLabel").grid(row=0, columnspan=2, sticky="w")
-    ttk.Label(frame, text=f"Collection: {fallback_title}", wraplength=410).grid(row=1, columnspan=2, sticky="w")
-    ttk.Label(frame, text="Applies to this collection only. Blank fields use catalog defaults. Episode files and individual episode details stay unchanged.",
-              wraplength=410).grid(row=2, columnspan=2, sticky="w", pady=(4, 8))
+    ui.header(frame, "Show Info", f"Collection: {fallback_title}").grid(row=0, columnspan=2, sticky="ew")
+    ui.label(frame, kind="Hint", text="Blank fields use catalog defaults. Episode files and episode details stay unchanged.",
+             wraplength=464, justify="left").grid(row=1, columnspan=2, sticky="w", pady=(7, 13))
     values = {}
     for index, (label, name) in enumerate((("Display title", "title"), ("Year", "year"), ("Genre", "genre")), start=3):
-        ttk.Label(frame, text=label).grid(row=index, column=0, sticky="w", padx=(0, 10))
+        ui.label(frame, text=label).grid(row=index, column=0, sticky="w", padx=(0, 10))
         value = tk.StringVar(master=panel, value=getattr(details, name))
         values[name] = value
-        ttk.Entry(frame, textvariable=value, width=34).grid(row=index, column=1, sticky="ew", pady=3)
-    ttk.Label(frame, text="Overview").grid(row=6, column=0, sticky="nw")
-    overview = tk.Text(frame, wrap="word", width=35, height=4)
+        entry = ttk.Entry(frame, textvariable=value, width=34, style="Dialog.TEntry")
+        entry.grid(row=index, column=1, sticky="ew", pady=4)
+        if index == 3:
+            ui.focus_when_ready(panel, entry)
+    ui.label(frame, text="Overview").grid(row=6, column=0, sticky="nw")
+    overview = ui.textbox(frame, wrap="word", width=35, height=4)
+    ui.tab_through_text(overview)
     overview.insert("1.0", details.overview)
     overview.grid(row=6, column=1, sticky="ew", pady=(3, 8))
     artwork = ArtworkEditor(frame, existing=details.artwork, fallback="Use an episode cover or generated poster")
-    artwork.grid(row=7, columnspan=2, sticky="w", pady=(3, 8))
+    artwork.grid(row=7, columnspan=2, sticky="nw", pady=(8, 12))
     frame.columnconfigure(1, weight=1)
+    frame.rowconfigure(7, weight=1)
 
     def save():
         updated = ShowDetails(values["title"].get(), values["year"].get(), values["genre"].get(), overview.get("1.0", "end-1c"))
@@ -103,11 +106,10 @@ def open_show_editor(parent, existing, fallback_title, on_save):
         except (OSError, ValueError, sqlite3.Error) as error:
             messagebox.showerror("Show information not saved", str(error), parent=panel)
             return
-        panel.destroy()
+        close()
 
-    actions = ttk.Frame(frame)
-    actions.grid(row=8, columnspan=2, sticky="e")
-    ttk.Button(actions, text="Cancel", command=panel.destroy).pack(side="right")
-    ttk.Button(actions, text="Save Show Info", command=save).pack(side="right", padx=6)
-    panel.bind("<Escape>", lambda _: panel.destroy())
+    footer, actions = ui.footer(frame)
+    footer.grid(row=8, columnspan=2, sticky="ew")
+    ui.button(actions, text="Cancel", command=close).pack(side="right")
+    ui.button(actions, text="Save Show Info", command=save, primary=True).pack(side="right", padx=6)
     return panel

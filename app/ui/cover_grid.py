@@ -5,6 +5,7 @@ import struct
 import tkinter as tk
 from tkinter import font, ttk
 
+from app.ui.library_components import library_menu
 from app.domain.cover_library import SORT_KEYS, ShowGroup, collect_shows, movie_caption, ordered_covers
 from app.ui.generated_posters import generated_poster
 from app.ui.library_icons import CATEGORY_ICONS, library_icon
@@ -92,7 +93,7 @@ class CoverGrid(ttk.Frame):
         self.descending = tk.BooleanVar()
         self.sort_label = tk.StringVar(value="Sort: Title")
         self.sort_control = ttk.Menubutton(header, textvariable=self.sort_label, style="Library.Menu.TMenubutton")
-        sort_menu = tk.Menu(self.sort_control, tearoff=False)
+        sort_menu = library_menu(self.sort_control)
         for kind in SORT_KEYS:
             sort_menu.add_radiobutton(label=kind, variable=self.sort_by, value=kind, command=self.reorder)
         sort_menu.add_separator()
@@ -494,7 +495,7 @@ class CoverGrid(ttk.Frame):
         x = event.widget.winfo_rootx() + 12 if keyboard else event.x_root
         y = event.widget.winfo_rooty() + 18 if keyboard else event.y_root
         if isinstance(cover, ShowGroup):
-            menu = tk.Menu(self, tearoff=False)
+            menu = library_menu(self)
             menu.add_command(label="Open episodes", command=lambda: self.open_group(cover, focus=True))
             if self.supports_show_info(cover):
                 menu.add_command(label="Edit Show Info...", command=lambda: self.on_show_edit(cover))

@@ -4,6 +4,7 @@ import sqlite3
 from pathlib import Path
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
+from app.ui.library_components import library_menu
 from app.domain.classification import LIBRARY_CATEGORIES, content_type
 from app.application.copy_files import copy_catalog_files
 from app.application.service import CatalogService
@@ -72,8 +73,8 @@ class Catalog:
         window.geometry("1108x710")
         window.minsize(900, 550)
         window.protocol("WM_DELETE_WINDOW", self.close)
-        menu = tk.Menu(window)
-        integrations = tk.Menu(menu, tearoff=False)
+        menu = library_menu(window)
+        integrations = library_menu(menu)
         integrations.add_command(label="Trakt watched history...", command=self.open_trakt_history)
         integrations.add_command(label="Ask Catalog…", command=self.ask_catalog)
         menu.add_cascade(label="Integrations", menu=integrations)
@@ -176,22 +177,22 @@ class Catalog:
         self.view_controls = ttk.Frame(library_header, style="Gallery.TFrame")
         self.view_controls.pack(side="right", anchor="n", pady=3)
         actions = ttk.Menubutton(self.view_controls, image=self.icons["more"], text="Library actions",
-                                 compound="image", style="Library.Menu.TMenubutton")
-        self.library_menu = tk.Menu(actions, tearoff=False)
+                                 compound="image", style="Library.Icon.TMenubutton")
+        self.library_menu = library_menu(actions)
         for index, label in enumerate(("Inventory", "Duplicate review", "Organized view")):
             self.library_menu.add_command(label=label, command=lambda index=index: self.tabs.select(index))
         self.library_menu.add_separator()
         self.library_menu.add_command(label="Organize files on drive", command=self.organize_drive)
         self.library_menu.add_command(label="Install optional tools", command=self.install_media_tools)
         self.library_menu.add_separator()
-        categories = tk.Menu(self.library_menu, tearoff=False)
+        categories = library_menu(self.library_menu)
         for category in LIBRARY_CATEGORIES:
             if category not in self.primary_categories:
                 categories.add_command(label=category, command=lambda category=category: self.choose_category(category))
         self.library_menu.add_cascade(label="More categories", menu=categories)
         self.library_menu.add_command(label="Drive labels…", command=self.manage_drive_labels)
         self.library_menu.add_command(label="Preferences...", command=self.edit_preferences)
-        size = tk.Menu(self.library_menu, tearoff=False)
+        size = library_menu(self.library_menu)
         size.add_command(label="Larger Covers", command=lambda: self.grid_view.zoom_by(1))
         size.add_command(label="Smaller Covers", command=lambda: self.grid_view.zoom_by(-1))
         size.add_command(label="Actual Size", command=lambda: self.grid_view.actual_size())
@@ -213,11 +214,11 @@ class Catalog:
         inspector.pack(fill="both", expand=True)
         self.inspector_caption = tk.StringVar(value="SELECTED FILE")
         ttk.Label(inspector, textvariable=self.inspector_caption, style="Inspector.Caption.TLabel").pack(anchor='w', pady=(0, 8))
-        self.trash_button = ttk.Button(inspector, text='Move to Trash', command=self.trash_selected, state='disabled', style='Inspector.Tool.TButton')
+        self.trash_button = ttk.Button(inspector, text='Move to Trash', command=self.trash_selected, state='disabled', style='Danger.TButton')
         self.trash_button.pack(side="bottom", fill='x', pady=3)
         self.lookup_button = ttk.Button(inspector, text='Look up online', command=self.lookup_selected, state='disabled', style='Inspector.Tool.TButton')
         self.lookup_button.pack(side="bottom", fill='x', pady=3)
-        self.edit_button = ttk.Button(inspector, text='File Info', command=self.edit_selection, state='disabled', style='Inspector.Tool.TButton')
+        self.edit_button = ttk.Button(inspector, text='File Info', command=self.edit_selection, state='disabled', style='Primary.TButton')
         self.edit_button.pack(side="bottom", fill='x', pady=3)
         self.copy_button = ttk.Button(inspector, text='Copy to folder', command=self.copy_selection, state='disabled', style='Inspector.Tool.TButton')
         self.copy_button.pack(side="bottom", fill='x', pady=3)
@@ -342,7 +343,7 @@ class Catalog:
         entries = self.selected_entries()
         if not entries:
             return "break"
-        menu = tk.Menu(self.window, tearoff=False)
+        menu = library_menu(self.window)
         if len(entries) == 1:
             menu.add_command(label="File Info", command=self.edit_selection, state="disabled" if self.busy else "normal")
             menu.add_command(label="Saved location", command=self.show_location)
@@ -716,7 +717,7 @@ class Catalog:
             ttk.Button(buttons, text='Edit metadata', command=lambda: (panel.destroy(), self.edit_selected(entry))).pack(side='left', padx=(0, 6))
             if category in {'Movies & videos', 'TV shows'}:
                 ttk.Button(buttons, text='Look up online', command=lambda: (panel.destroy(), self.lookup_selected(entry))).pack(side='left', padx=(0, 6))
-            ttk.Button(buttons, text='Move to Trash', command=lambda: (panel.destroy(), self.trash_selected(entry))).pack(side='left')
+            ttk.Button(buttons, text='Move to Trash', command=lambda: (panel.destroy(), self.trash_selected(entry)), style='Danger.TButton').pack(side='left')
         panel.bind("<Escape>", lambda _: panel.destroy())
 
     def load_drives(self, selected=None):
@@ -916,7 +917,7 @@ class Catalog:
 
             self.start_job(lambda progress: self.service.organize_drive(label, root, moves, progress), report, complete)
 
-        ttk.Button(buttons, text=f'Apply {len(moves):,} moves…', command=confirm, state='normal' if moves else 'disabled').pack(side='right', padx=8)
+        ttk.Button(buttons, text=f'Apply {len(moves):,} moves…', command=confirm, state='normal' if moves else 'disabled', style='Primary.TButton').pack(side='right', padx=8)
 
     def show_move_results(self, label, moves, skipped, moved, failures):
         panel = tk.Toplevel(self.window)

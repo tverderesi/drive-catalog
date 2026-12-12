@@ -1,14 +1,14 @@
 """Presentation styles for the classic desktop library."""
-from io import BytesIO
-import tkinter as tk
 from tkinter import font
+
+from app.ui.library_components import TOKENS, configure_primitives, rounded_frame as round_frame
 
 BACKGROUND = "#f6f8fb"
 SIDEBAR = "#eef4fb"
 PANEL = "#f8fafd"
-INK = "#182331"
-MUTED = "#536b85"
-BLUE = "#205db5"
+INK = TOKENS.ink
+MUTED = TOKENS.hint
+BLUE = TOKENS.primary
 
 
 def configure_library_style(style):
@@ -21,6 +21,11 @@ def configure_library_style(style):
         if "DejaVu Sans" in families:
             family = "DejaVu Sans"
             default.configure(family=family, size=10)
+    root = style.master._root()
+    if not hasattr(root, "_catalog_unstyled_button_layout"):
+        root._catalog_unstyled_button_layout = style.layout("TButton")
+    poster_button_layout = root._catalog_unstyled_button_layout
+    configure_primitives(style, family)
     style.configure("Library.TPanedwindow", background="#e1e9f2")
     style.configure("Sash", sashthickness=4)
     style.configure("Vertical.TScrollbar", background="#e2eaf6", troughcolor="#f6f9fd",
@@ -40,17 +45,7 @@ def configure_library_style(style):
     style.layout("Library.TNotebook.Tab", [])
     style.configure("Library.TNotebook", background="#ffffff", borderwidth=0, padding=0,
                     lightcolor="#ffffff", darkcolor="#ffffff", bordercolor="#ffffff", relief="flat")
-    style.configure("Library.Tool.TButton", background="#f3f7fc", foreground="#315d8d",
-                    borderwidth=0, padding=(8, 5), relief="flat")
-    style.map("Library.Tool.TButton", background=[("active", "#e3eefb"), ("pressed", "#d3e5fb")])
-    style.configure("Library.Menu.TMenubutton", background="#ffffff", foreground=INK,
-                    borderwidth=1, padding=(8, 5), relief="flat", lightcolor="#dbe5f1", darkcolor="#dbe5f1")
-    style.configure("TNotebook", background=BACKGROUND, borderwidth=1)
-    style.configure("TNotebook.Tab", padding=(11, 5), foreground=INK, background="#e0e5ec")
-    style.map("TNotebook.Tab", background=[("selected", PANEL)])
-    style.configure("TButton", padding=(7, 4))
-    style.configure("TRadiobutton", background=PANEL, foreground=INK)
-    style.configure("TCheckbutton", background=PANEL, foreground=INK)
+    style.configure("Library.Menu.TMenubutton", borderwidth=1, padding=(8, 5))
     for name, color in (("Library", BACKGROUND), ("Source", SIDEBAR), ("Inspector", PANEL), ("Show", "#e9f1fc")):
         style.configure(f"{name}.TFrame", background=color)
         style.configure(f"{name}.TLabel", background=color, foreground=INK)
@@ -67,26 +62,24 @@ def configure_library_style(style):
     style.configure("Source.Treeview", background=SIDEBAR, fieldbackground=SIDEBAR,
                     foreground=INK, borderwidth=0, bordercolor=SIDEBAR, lightcolor=SIDEBAR, darkcolor=SIDEBAR, rowheight=39, indent=10, padding=0)
     style.configure("Drive.Source.Treeview", rowheight=37)
-    style.configure("Inspector.Tool.TButton", background="#edf3fb", foreground="#315d8d",
-                    borderwidth=0, relief="flat")
-    style.map("Inspector.Tool.TButton", background=[("active", "#e4effe")])
     style.configure("Inspector.Season.TCombobox", fieldbackground="#ffffff", background="#ffffff",
                     bordercolor="#dbe5f1", lightcolor="#ffffff", darkcolor="#ffffff",
                     arrowcolor=MUTED, padding=(7, 4), arrowsize=10)
     style.map("Inspector.Season.TCombobox", fieldbackground=[("readonly", "#ffffff")],
               selectbackground=[("readonly", "#ffffff")], selectforeground=[("readonly", INK)])
-    style.configure("Library.Treeview", background="white", fieldbackground="white",
-                    foreground=INK, rowheight=24)
-    style.configure("Library.Treeview.Heading", background="#e7ebf0", foreground=INK,
-                    padding=(6, 4), relief="flat")
+    style.configure("Library.Treeview", background=TOKENS.surface, fieldbackground=TOKENS.surface,
+                    foreground=INK, rowheight=28)
+    style.configure("Library.Treeview.Heading", background=TOKENS.muted_surface, foreground=MUTED,
+                    padding=(8, 6), relief="flat")
     style.map("Source.Treeview", background=[("selected", "#d4e5fa")], foreground=[("selected", "#1c5597")])
     style.configure("Episode.Treeview", background=PANEL, fieldbackground=PANEL,
                     foreground=INK, rowheight=66, borderwidth=0, bordercolor=PANEL, lightcolor=PANEL, darkcolor=PANEL, padding=0)
     style.configure("Episode.Treeview.Heading", background=PANEL, foreground=MUTED, borderwidth=0)
     style.map("Episode.Treeview", background=[("selected", "#e4effe")], foreground=[("selected", "#1c2a3b")])
     for name in ("Library.Treeview",):
-        style.map(name, background=[("selected", BLUE)], foreground=[("selected", "white")])
+        style.map(name, background=[("selected", TOKENS.selected)], foreground=[("selected", INK)])
     for stem, color in (("Poster", "#ffffff"), ("ActivePoster", "#e8f1ff")):
+        style.layout(f"{stem}.TButton", poster_button_layout)
         style.configure(f"{stem}.TFrame", background=color, relief="flat", borderwidth=0)
         style.configure(f"{stem}.TButton", background=color, foreground=INK,
                         padding=0, borderwidth=0, font=(family, 10), relief="flat")
@@ -97,27 +90,3 @@ def configure_library_style(style):
     style.configure("PosterFooter.TLabel", background="#ffffff", foreground=MUTED, font=(family, 9))
     for name, color, border in (("SearchBox", "#ffffff", "#dbe5f1"), ("Show", "#e9f1fc", None), ("ActivePoster", "#e8f1ff", "#8ab3ec")):
         round_frame(style, name, color, border)
-
-
-def round_frame(style, name, color, border):
-    try:
-        from PIL import Image, ImageDraw
-    except ImportError:
-        return
-    # Stretch the center of a tiny antialiased frame and preserve its corners.
-    side = 25
-    source = Image.new("RGBA", (side * 4, side * 4))
-    draw = ImageDraw.Draw(source)
-    draw.rounded_rectangle((0, 0, side * 4 - 1, side * 4 - 1), radius=36,
-                           fill=color, outline=border, width=5)
-    png = BytesIO()
-    source.resize((side, side), Image.Resampling.LANCZOS).save(png, "PNG")
-    root = style.master._root()
-    image = tk.PhotoImage(master=root, data=png.getvalue(), format="png")
-    if not hasattr(root, "_library_style_assets"):
-        root._library_style_assets = []
-    root._library_style_assets.append(image)
-    element = f"{name}.sketchBackground"
-    if element not in style.element_names():
-        style.element_create(element, "image", image, border=(10, 10, 10, 10), sticky="nsew")
-    style.layout(f"{name}.TFrame", [(element, {"sticky": "nsew"})])

@@ -2,7 +2,7 @@
 import tkinter as tk
 from tkinter import ttk
 from app.domain.cover_library import episode_order
-from app.ui.episode_style import EpisodeArtwork
+from app.ui.episode_style import configure_episode_selection
 from app.ui.library_style import PANEL, round_frame
 
 ALL = "All seasons"
@@ -28,8 +28,7 @@ class ShowInspector(ttk.Frame):
         self.visible_rows = {}
         self.visible_covers = {}
         self.wide_specs = False
-        self.episode_art = EpisodeArtwork(self)
-        self.row_badges = {}
+        configure_episode_selection(self)
         self.on_open = on_open
         self.on_menu = on_menu
         self.on_bulk = on_bulk
@@ -46,7 +45,7 @@ class ShowInspector(ttk.Frame):
         controls.pack(fill="x", pady=(9, 7))
         ttk.Label(controls, text="Episodes", style="Inspector.Title.TLabel").pack(side="left")
         self.season = tk.StringVar(value=ALL)
-        self.season_filter = ttk.Combobox(controls, textvariable=self.season, state="readonly", width=9, style="Inspector.Season.TCombobox")
+        self.season_filter = ttk.Combobox(controls, textvariable=self.season, state="readonly", width=11, style="Inspector.Season.TCombobox")
         self.season_filter.pack(side="right")
         self.fetch = None
         if self.on_fetch is not None:
@@ -76,8 +75,6 @@ class ShowInspector(ttk.Frame):
             self.table.heading(name, text=title, anchor="w" if name in {"title", "technical"} else "center")
             self.table.column(name, width=width, minwidth=18, stretch=name == "title",
                               anchor="w" if name == "title" else "center")
-        self.table.heading("#0", text="No.")
-        self.table.column("#0", width=72, minwidth=52, stretch=False)
         self.configure_episode_columns()
         bar = ttk.Scrollbar(rows, command=self.table.yview)
         self.table.pack(fill="both", expand=True)
@@ -129,9 +126,9 @@ class ShowInspector(ttk.Frame):
         self.table.delete(*self.table.get_children())
         self.visible_rows.clear()
         self.visible_covers.clear()
-        self.row_badges.clear()
         season = self.season.get()
-        self.table.column("#0", width=69 if season == ALL else 52)
+        # Reserve a fixed-width column so zero-padded identifiers line up across rows.
+        self.table.column("episode", width=65 if season == ALL else 49, stretch=False)
         for cover in self.group.episodes:
             if season != ALL and season_label(cover) != season:
                 continue
@@ -139,12 +136,7 @@ class ShowInspector(ttk.Frame):
             number = f"E{episode_key[1]:02d}" if episode_key[0] == 0 else "-"
             if season == ALL and season_key[0] == 0 and episode_key[0] == 0:
                 number = f"S{season_key[1]:02d}{number}"
-            artwork = self.episode_art.badge(number)
-            item = self.table.insert("", "end", text=number,
-                                     values=self.episode_values(number, cover),
-                                     image=artwork if artwork is not None else "")
-            if artwork is not None:
-                self.row_badges[item] = artwork
+            item = self.table.insert("", "end", text=number, values=self.episode_values(number, cover))
             self.visible_rows[item] = cover.item
             self.visible_covers[item] = (number, cover)
         self.table.configure(height=max(1, min(len(self.visible_rows), 3)))
@@ -170,13 +162,9 @@ class ShowInspector(ttk.Frame):
             self.table.item(item, values=self.episode_values(number, cover))
 
     def configure_episode_columns(self):
-        compact_badges = self.episode_art.available
-        columns = tuple(([] if compact_badges else ["episode"]) + ["title"]
-                        + (["technical"] if self.wide_specs else []) + ["action"])
-        self.table.configure(show=("tree headings" if self.wide_specs else "tree") if compact_badges
-                             else ("headings" if self.wide_specs else ""),
-                             displaycolumns=columns,
-                             style="Compact.Episode.Treeview" if compact_badges else "Episode.Treeview")
+        columns = ("episode", "title", "technical", "action") if self.wide_specs else ("episode", "title", "action")
+        self.table.configure(show="headings" if self.wide_specs else "",
+                             displaycolumns=columns, style="Episode.Treeview")
 
     def selection(self):
         return [self.visible_rows[item] for item in self.table.selection() if item in self.visible_rows]
