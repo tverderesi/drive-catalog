@@ -1,9 +1,9 @@
 """Presentation styles for the classic desktop library."""
 from tkinter import font
 
-BACKGROUND = "#f0f1f3"
-SIDEBAR = "#e1e7ef"
-PANEL = "#fafbfc"
+BACKGROUND = "#edf2f8"
+SIDEBAR = "#e0eaf7"
+PANEL = "#f7f9fd"
 INK = "#182331"
 MUTED = "#4a5a6d"
 BLUE = "#205db5"
@@ -25,7 +25,7 @@ def configure_library_style(style):
     style.configure("TButton", padding=(7, 4))
     style.configure("TRadiobutton", background=PANEL, foreground=INK)
     style.configure("TCheckbutton", background=PANEL, foreground=INK)
-    for name, color in (("Library", BACKGROUND), ("Source", SIDEBAR), ("Inspector", PANEL)):
+    for name, color in (("Library", BACKGROUND), ("Source", SIDEBAR), ("Inspector", PANEL), ("Show", "#e8f0fc")):
         style.configure(f"{name}.TFrame", background=color)
         style.configure(f"{name}.TLabel", background=color, foreground=INK)
         style.configure(f"{name}.Hint.TLabel", background=color, foreground=MUTED)
@@ -35,6 +35,7 @@ def configure_library_style(style):
                     font=(family, 19, "bold"))
     style.configure("Library.Section.TLabel", background=BACKGROUND, foreground=INK,
                     font=(family, 13, "bold"))
+    style.configure("Show.Title.TLabel", background="#e8f0fc", foreground=INK, font=(family, 17, "bold"))
     style.configure("Inspector.Title.TLabel", background=PANEL, foreground=INK,
                     font=(family, 14, "bold"))
     style.configure("Source.Treeview", background=SIDEBAR, fieldbackground=SIDEBAR,
@@ -45,7 +46,7 @@ def configure_library_style(style):
                     padding=(6, 4), relief="flat")
     for name in ("Source.Treeview", "Library.Treeview"):
         style.map(name, background=[("selected", BLUE)], foreground=[("selected", "white")])
-    for name, color in (("Cover", "#fff"), ("SelectedCover", "#d6e6ff")):
+    for name, color in (("Cover", PANEL), ("SelectedCover", "#dfebfd")):
         style.configure(f"{name}.TButton", background=color, foreground=INK,
-                        relief="flat", padding=(5, 8))
+                        relief="flat", padding=(6, 10), font=(family, 10), borderwidth=1)
         style.map(f"{name}.TButton", background=[("pressed", "#bcd6fc"), ("active", "#e8f0fd")])

@@ -1,36 +1,18 @@
 """Sortable, paginated cover gallery. Only the visible page loads artwork."""
-from dataclasses import dataclass
 from io import BytesIO
 import struct
 import tkinter as tk
 from tkinter import ttk
 
+from app.domain.cover_library import SORT_KEYS, ShowGroup, collect_shows, ordered_covers
+from app.ui.library_icons import CATEGORY_ICONS, library_icon
 from app.ui.library_style import PANEL
 
 PAGE_SIZE = 24
-ART_SIZE = (112, 112)
-SORT_KEYS = ("Title", "Drive", "File size")
+ART_SIZE = (122, 168)
 
 
-@dataclass(frozen=True)
-class Cover:
-    item: str
-    drive: str
-    path: str
-    title: str
-    size: int
-
-
-def ordered_covers(covers, sort_by, descending):
-    def key(cover):
-        title = cover.title.casefold()
-        drive = cover.drive.casefold()
-        primary = {"Title": title, "Drive": drive, "File size": cover.size}[sort_by]
-        return primary, title, drive, cover.path.casefold(), cover.drive, cover.path
-    return sorted(covers, key=key, reverse=descending)
-
-
-def render_cover(master, blob):
+def render_cover(master, blob, *, poster=False):
     # Only cached PNGs with bounded dimensions reach the decoder.
     if not blob or len(blob) < 24 or blob[:8] != b"\x89PNG\r\n\x1a\n" or blob[12:16] != b"IHDR":
         return None
@@ -38,7 +20,7 @@ def render_cover(master, blob):
     if not (0 < width <= 1024 and 0 < height <= 1024):
         return None
     try:
-        from PIL import Image
+        from PIL import Image, ImageDraw, ImageOps
     except ImportError:
         try:
             original = tk.PhotoImage(master=master, data=blob, format="png")
@@ -48,21 +30,32 @@ def render_cover(master, blob):
             return None
     try:
         with Image.open(BytesIO(blob), formats=("PNG",)) as image:
-            image.thumbnail(ART_SIZE)
+            source = image.convert("RGBA")
+            if poster and 0.4 <= width / height <= 1.0:
+                source = ImageOps.fit(source, ART_SIZE, method=Image.Resampling.LANCZOS)
+                mask = Image.new("L", ART_SIZE)
+                ImageDraw.Draw(mask).rounded_rectangle((0, 0, ART_SIZE[0] - 1, ART_SIZE[1] - 1), radius=10, fill=255)
+                source.putalpha(mask)
+            else:
+                source.thumbnail(ART_SIZE)
             output = BytesIO()
-            image.save(output, format="PNG")
+            source.save(output, format="PNG")
             return tk.PhotoImage(master=master, data=output.getvalue(), format="png")
     except (OSError, ValueError, tk.TclError):
         return None
 
 
 class CoverGrid(ttk.Frame):
-    def __init__(self, parent, artwork, on_select, on_open):
+    def __init__(self, parent, artwork, on_select, on_open, on_menu, on_show_enter):
         super().__init__(parent, style="Inspector.TFrame")
         self.artwork = artwork
         self.on_select = on_select
         self.on_open = on_open
+        self.on_menu = on_menu
+        self.files = []
         self.covers = []
+        self.groups = {}
+        self.on_show_enter = on_show_enter
         self.page = 0
         self.selected_item = None
         self.buttons = {}
@@ -73,12 +66,13 @@ class CoverGrid(ttk.Frame):
         ttk.Label(controls, text="Sort covers", style="Inspector.TLabel").pack(side="left")
         self.sort_by = tk.StringVar(value=SORT_KEYS[0])
         self.sort_control = ttk.Combobox(controls, textvariable=self.sort_by, values=SORT_KEYS,
-                                         state="readonly", width=9)
+                                         state="readonly", width=15)
         self.sort_control.pack(side="left", padx=5)
         self.sort_control.bind("<<ComboboxSelected>>", lambda _: self.reorder())
         self.descending = tk.BooleanVar()
         ttk.Checkbutton(controls, text="Descending", variable=self.descending,
                         command=self.reorder).pack(side="left")
+        self.canvas_section = ttk.Frame(self, style="Inspector.TFrame")
         footer = ttk.Frame(self, style="Inspector.TFrame", padding=(8, 4))
         footer.pack(fill="x", side="bottom")
         self.prev = ttk.Button(footer, text="Previous", command=lambda: self.turn_page(-1))
@@ -87,8 +81,9 @@ class CoverGrid(ttk.Frame):
         self.next.pack(side="right")
         self.count = ttk.Label(footer, style="Inspector.Hint.TLabel")
         self.count.pack(expand=True)
-        self.canvas = tk.Canvas(self, background=PANEL, highlightthickness=0, borderwidth=0)
-        scrollbar = ttk.Scrollbar(self, orient="vertical", command=self.canvas.yview)
+        self.canvas_section.pack(fill="both", expand=True)
+        self.canvas = tk.Canvas(self.canvas_section, background=PANEL, highlightthickness=0, borderwidth=0)
+        scrollbar = ttk.Scrollbar(self.canvas_section, orient="vertical", command=self.canvas.yview)
         scrollbar.pack(side="right", fill="y")
         self.canvas.configure(yscrollcommand=scrollbar.set, yscrollincrement=22)
         self.canvas.pack(side="left", fill="both", expand=True)
@@ -98,12 +93,17 @@ class CoverGrid(ttk.Frame):
         self.canvas.bind("<Configure>", self.resize)
         self.bind_scroll(self.canvas)
         self.bind_scroll(self.cards)
-        self.placeholder = tk.PhotoImage(master=self, width=112, height=112)
-        self.placeholder.put("#e7edf6", to=(0, 0, 112, 112))
-        self.placeholder.put("#b6c6de", to=(34, 26, 78, 86))
-        self.placeholder.put("#f5f7fb", to=(39, 31, 73, 81))
-        for y in (48, 56, 64):
-            self.placeholder.put("#8198b9", to=(45, y, 67, y + 2))
+        self.placeholders = {category: self.placeholder_for(icon)
+                             for category, icon in CATEGORY_ICONS.items()}
+        self.placeholder = self.placeholders["Other"]
+
+    def placeholder_for(self, icon):
+        tile = tk.PhotoImage(master=self, width=ART_SIZE[0], height=ART_SIZE[1])
+        tile.put("#edf3fb", to=(0, 0, *ART_SIZE))
+        tile.put("#dce9f9", to=(0, 96, ART_SIZE[0], ART_SIZE[1]))
+        mark = library_icon(self, icon, scale=3)
+        tile.tk.call(tile, "copy", mark, "-to", 42, 38)
+        return tile
 
     def bind_scroll(self, widget):
         def scroll(event):
@@ -113,14 +113,35 @@ class CoverGrid(ttk.Frame):
         for sequence in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
             widget.bind(sequence, scroll)
 
+    @property
+    def current_show(self):
+        return self.groups.get(self.selected_item[1]) if isinstance(self.selected_item, tuple) else None
+
     def set_results(self, covers):
-        self.covers = covers
+        self.files = collect_shows(covers)
+        self.groups = {cover.key: cover for cover in self.files if isinstance(cover, ShowGroup)}
         self.reorder()
 
     def reorder(self):
-        self.covers = ordered_covers(self.covers, self.sort_by.get(), self.descending.get())
+        self.covers = ordered_covers(self.files, self.sort_by.get(), self.descending.get())
         self.page = 0
+        if self.current_show:
+            index = self.covers.index(self.current_show)
+            self.page = index // PAGE_SIZE
         self.render_page()
+
+    def open_group(self, group, focus=False):
+        self.select(("show", group.key))
+        if focus:
+            self.on_show_enter()
+        return "break"
+
+    def back(self):
+        item = self.selected_item
+        self.select(None)
+        if item in self.buttons:
+            self.buttons[item].focus_set()
+        return "break"
 
     def turn_page(self, delta):
         page = self.page + delta
@@ -137,7 +158,8 @@ class CoverGrid(ttk.Frame):
         self.on_select()
 
     def render_page(self):
-        self.select(None)
+        previous = self.selected_item if isinstance(self.selected_item, tuple) else None
+        self.selected_item = None
         for widget in self.cards.winfo_children():
             widget.destroy()
         self.buttons.clear()
@@ -149,25 +171,83 @@ class CoverGrid(ttk.Frame):
         self.count.configure(text=f"{start + 1:,} to {start + len(page_covers):,} of {len(self.covers):,}"
                              if page_covers else "No matching covers")
         if page_covers:
-            art = self.artwork([(cover.drive, cover.path) for cover in page_covers])
-            for cover in page_covers:
-                image = render_cover(self, art.get((cover.drive, cover.path))) or self.placeholder
-                self.images[cover.item] = image
-                title = cover.title if len(cover.title) <= 17 else cover.title[:14] + "..."
-                drive = cover.drive if len(cover.drive) <= 17 else cover.drive[:14] + "..."
-                button = ttk.Button(self.cards, text=f"{title}\n{drive}", image=image, compound="top",
-                                    style="Cover.TButton", command=lambda item=cover.item: self.select(item))
-                button.bind("<Double-1>", lambda _, item=cover.item: self.open(item))
-                button.bind("<Return>", lambda _, item=cover.item: self.open(item))
+            art_covers = [cover.artwork if isinstance(cover, ShowGroup) else cover for cover in page_covers]
+            art = self.artwork([(cover.drive, cover.path) for cover in art_covers if cover])
+            for cover, source in zip(page_covers, art_covers):
+                grouped = isinstance(cover, ShowGroup)
+                item = ("show", cover.key) if grouped else cover.item
+                category = "TV shows" if grouped else cover.category
+                fallback = self.placeholders.get(category, self.placeholder)
+                image = render_cover(self, art.get((source.drive, source.path)), poster=category in {"TV shows", "Movies & videos"}) if source else None
+                if image is not None and (image.width(), image.height()) != ART_SIZE:
+                    tile = tk.PhotoImage(master=self, width=ART_SIZE[0], height=ART_SIZE[1])
+                    tile.put("#f3f6fc", to=(0, 0, *ART_SIZE))
+                    tile.tk.call(tile, "copy", image, "-to", (ART_SIZE[0] - image.width()) // 2,
+                                 (ART_SIZE[1] - image.height()) // 2)
+                    image = tile
+                self.images[item] = image or fallback
+                if grouped:
+                    count = cover.episode_count
+                    subtitle = f"{count} {'episode' if count == 1 else 'episodes'}"
+                    action = lambda group=cover: self.open_group(group)
+                    open_action = lambda _, group=cover: self.open_group(group, focus=True)
+                else:
+                    subtitle = cover.drive
+                    action = lambda item=item: self.select(item)
+                    open_action = lambda _, item=item: self.open(item)
+                title = self.truncate(cover.title)
+                button = ttk.Button(self.cards, text=f"{title}\n{self.truncate(subtitle)}",
+                                    image=self.images[item], compound="top", style="Cover.TButton", command=action)
+                if not grouped:
+                    button.bind("<Double-1>", open_action)
+                button.bind("<Return>", open_action)
+                button.bind("<Escape>", lambda _: self.back())
                 button.bind("<FocusIn>", lambda _, control=button: self.reveal(control))
+                for sequence, shift in (("<Left>", -1), ("<Right>", 1), ("<Up>", "up"), ("<Down>", "down")):
+                    button.bind(sequence, lambda _, item=item, shift=shift: self.move_focus(item, shift))
+                button.bind("<Shift-F10>", lambda event, cover=cover: self.context_menu(event, cover, keyboard=True))
+                button.bind("<Button-3>", lambda event, cover=cover: self.context_menu(event, cover))
+                if self.tk.call("tk", "windowingsystem") == "aqua":
+                    for sequence in ("<Button-2>", "<Control-Button-1>"):
+                        button.bind(sequence, lambda event, cover=cover: self.context_menu(event, cover))
                 self.bind_scroll(button)
-                self.buttons[cover.item] = button
+                self.buttons[item] = button
         else:
             ttk.Label(self.cards, text="Try another search or category.",
                       style="Inspector.Hint.TLabel").grid(padx=10, pady=14, sticky="w")
         self.columns = 0
         self.layout(self.canvas.winfo_width())
         self.canvas.yview_moveto(0)
+        self.select(previous if previous in self.buttons else None)
+
+    @staticmethod
+    def truncate(label):
+        return label if len(label) <= 20 else label[:17] + "..."
+
+    def move_focus(self, item, shift):
+        items = list(self.buttons)
+        if shift in ("up", "down"):
+            shift = self.columns if shift == "down" else -self.columns
+        target = items.index(item) + shift
+        if 0 <= target < len(items):
+            self.buttons[items[target]].focus_set()
+            self.select(items[target])
+        return "break"
+
+    def context_menu(self, event, cover, keyboard=False):
+        x = event.widget.winfo_rootx() + 12 if keyboard else event.x_root
+        y = event.widget.winfo_rooty() + 18 if keyboard else event.y_root
+        if isinstance(cover, ShowGroup):
+            menu = tk.Menu(self, tearoff=False)
+            menu.add_command(label="Open episodes", command=lambda: self.open_group(cover, focus=True))
+            try:
+                menu.tk_popup(x, y)
+            finally:
+                menu.grab_release()
+        else:
+            self.select(cover.item)
+            self.on_menu(x, y)
+        return "break"
 
     def open(self, item):
         self.select(item)
@@ -190,7 +270,7 @@ class CoverGrid(ttk.Frame):
         self.layout(event.width)
 
     def layout(self, width):
-        columns = max(1, width // 155)
+        columns = max(1, width // 145)
         if columns == self.columns:
             return
         for index in range(max(columns, self.columns)):

@@ -52,8 +52,11 @@ def _rename_reserved(source, destination):
         os.close(descriptor)
 
 
-def rename_exclusive(source, destination):
-    """Rename on one volume, rejecting an occupied destination."""
+def rename_exclusive(source, destination, *, allow_reservation=True):
+    """Rename on one volume, rejecting an occupied destination.
+
+    Disable reservation for callers that require native no-replace semantics.
+    """
     if os.name == 'nt':
         os.rename(source, destination)
         return
@@ -63,9 +66,11 @@ def rename_exclusive(source, destination):
     elif sys.platform.startswith('linux') and hasattr(libc, 'renameat2'):
         result = libc.renameat2(-100, os.fsencode(source), -100, os.fsencode(destination), 1)
     else:
-        return _rename_reserved(source, destination)
+        if allow_reservation:
+            return _rename_reserved(source, destination)
+        raise OSError(errno.ENOTSUP, 'This volume does not support exclusive rename', str(source))
     if result:
         code = ctypes.get_errno()
-        if code in {errno.ENOTSUP, errno.EOPNOTSUPP, errno.ENOSYS}:
+        if allow_reservation and code in {errno.ENOTSUP, errno.EOPNOTSUPP, errno.ENOSYS}:
             return _rename_reserved(source, destination)
         raise OSError(code, os.strerror(code), str(source))

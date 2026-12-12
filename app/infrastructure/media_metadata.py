@@ -5,6 +5,8 @@ from functools import lru_cache
 from io import BytesIO
 from pathlib import Path
 
+from app.domain.media_tags import video_bit_depth
+
 TAGS = {
     "title": "Title", "artist": "Artist", "album": "Album",
     "album_artist": "Album artist", "track": "Track", "disc": "Disc",
@@ -91,23 +93,40 @@ def inspect_media(path, ffprobe, ffmpeg, picture=False, audio=False):
         pass
     height = 0
     cover = None
+    primary_video = primary_audio = False
     for stream in streams:
         kind = stream.get("codec_type")
         codec = stream.get("codec_name")
         if kind == "video" and stream.get("disposition", {}).get("attached_pic"):
             if cover is None:
                 cover = stream["index"]
-        elif kind == "video" and "Dimensions" not in info:
+        elif kind == "video" and not primary_video:
+            primary_video = True
             width, pixels = stream.get("width", 0), stream.get("height", 0)
-            if width and pixels:
+            if width and pixels and "Dimensions" not in info:
                 info["Dimensions"] = f"{width} × {pixels}"
                 if not picture and not audio:
                     height = pixels
-            if codec and not picture:
-                info["Video codec"] = codec
-        elif kind == "audio" and "Audio codec" not in info:
-            if codec and not picture:
-                info["Audio codec"] = codec
+            if not picture:
+                if codec:
+                    info["Video codec"] = codec
+                depth = video_bit_depth(stream)
+                if depth:
+                    info["Video bit depth"] = depth
+                order = stream.get("field_order")
+                if order in ("progressive", "tt", "bb", "tb", "bt"):
+                    info["Video field order"] = order
+        elif kind == "audio" and not primary_audio:
+            primary_audio = True
+            if not picture:
+                if codec:
+                    info["Audio codec"] = codec
+                channels = stream.get("channels")
+                if type(channels) is int and 1 <= channels <= 64:
+                    info["Audio channels"] = channels
+                layout = stream.get("channel_layout")
+                if isinstance(layout, str) and 0 < len(layout) <= 40:
+                    info["Audio layout"] = layout
             if stream.get("sample_rate"):
                 info["Sample rate"] = f"{stream['sample_rate']} Hz"
     if picture:

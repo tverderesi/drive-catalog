@@ -5,12 +5,17 @@ from pathlib import Path
 import tkinter as tk
 from tkinter import filedialog, messagebox, simpledialog, ttk
 from app.domain.classification import LIBRARY_CATEGORIES, content_type
+from app.application.copy_files import copy_catalog_files
 from app.application.service import CatalogService
 from app.application.jobs import BackgroundJob
 from app.domain.metadata import CATEGORY_COLUMNS, visible_metadata
-from app.ui.cover_grid import Cover, CoverGrid
+from app.domain.cover_library import Cover, episode_title
+from app.ui.cover_grid import CoverGrid
+from app.ui.library_icons import CATEGORY_ICONS, library_icon
 from app.ui.library_style import configure_library_style
-from app.ui.metadata_editor import edit_metadata
+from app.ui.file_actions import choose_copy_folder, confirm_rename
+from app.ui.metadata_editor import edit_metadata, edit_metadata_batch
+from app.ui.show_inspector import ShowInspector
 from app.ui.online_lookup import open_lookup
 
 def display_size(size):
@@ -29,6 +34,7 @@ class Catalog:
         self.job = None
         self._tmdb_token = ""
         self.organizing = False
+        self.copying = False
         self.busy = False
         self.search_timer = None
         window.title("Drive Catalog")
@@ -40,23 +46,25 @@ class Catalog:
         window.minsize(900, 520)
         window.protocol("WM_DELETE_WINDOW", self.close)
         configure_library_style(ttk.Style(window))
-        main = ttk.Frame(window, padding=(14, 10), style="Library.TFrame")
+        self.icons = {name: library_icon(window, name) for name in
+                      {*CATEGORY_ICONS.values(), "drive", "search", "list"}}
+        main = ttk.Frame(window, padding=(0, 0), style="Library.TFrame")
         main.pack(fill="both", expand=True)
-        toolbar = ttk.Frame(main, style="Library.TFrame")
+        toolbar = ttk.Frame(main, style="Library.TFrame", padding=(18, 11))
         toolbar.pack(fill="x")
         ttk.Label(toolbar, text="Drive Catalog", style="Library.Title.TLabel").pack(side="left")
         self.search = tk.StringVar()
         self.search_entry = ttk.Entry(toolbar, textvariable=self.search, width=28)
         self.search_entry.pack(side="right")
-        ttk.Label(toolbar, text="Search library", style="Library.TLabel").pack(side="right", padx=8)
+        ttk.Label(toolbar, text="Search library", image=self.icons["search"], compound="left", style="Library.TLabel").pack(side="right", padx=8)
         self.search.trace_add("write", self.schedule_refresh)
         for shortcut in ("<Control-f>", "<Command-f>") if window.tk.call("tk", "windowingsystem") == "aqua" else ("<Control-f>",):
             window.bind(shortcut, self.focus_search)
         self.search_entry.bind("<Escape>", lambda _: self.search.set(""))
         self.summary = tk.StringVar()
-        ttk.Label(main, textvariable=self.summary, style="Library.Hint.TLabel").pack(anchor="w", pady=(1, 6))
+        ttk.Label(toolbar, textvariable=self.summary, style="Library.Hint.TLabel").pack(side="left", padx=18)
         ttk.Separator(main).pack(fill="x")
-        filters = ttk.Frame(main, style="Library.TFrame")
+        filters = ttk.Frame(main, style="Library.TFrame", padding=(18, 0))
         filters.pack(fill="x", pady=(8, 0))
         self.category = tk.StringVar(value="All types")
         self.library_title = ttk.Label(filters, text="All types", style="Library.Section.TLabel")
@@ -66,7 +74,7 @@ class Catalog:
         self.dependencies = ttk.Button(filters, command=self.install_media_tools)
         self.dependencies.pack(side="right", padx=8)
         self.update_dependency_button()
-        footer = ttk.Frame(main, style="Library.TFrame")
+        footer = ttk.Frame(main, style="Library.TFrame", padding=(14, 4))
         footer.pack(side="bottom", fill="x")
         self.scan_progress = ttk.Progressbar(footer, maximum=100, mode="determinate")
         self.scan_progress.pack(fill="x", pady=(0, 5))
@@ -75,7 +83,7 @@ class Catalog:
         self.status_label = ttk.Label(footer, textvariable=self.status, wraplength=820, style="Library.Hint.TLabel")
         self.status_label.pack(anchor="w")
         body = ttk.Panedwindow(main, orient='horizontal')
-        body.pack(fill='both', expand=True, pady=(12, 8))
+        body.pack(fill='both', expand=True, pady=(8, 0))
         sidebar = ttk.Frame(body, padding=(10, 8), style="Source.TFrame")
         body.add(sidebar, weight=0)
         ttk.Label(sidebar, text="LIBRARY", style="Source.Caption.TLabel").pack(anchor="w", pady=(0, 6))
@@ -83,12 +91,12 @@ class Catalog:
                                        height=len(LIBRARY_CATEGORIES), style="Source.Treeview")
         self.navigation.column("#0", width=155, stretch=False)
         for category in LIBRARY_CATEGORIES:
-            self.navigation.insert("", "end", iid=category, text=category)
+            self.navigation.insert("", "end", iid=category, text=category, image=self.icons[CATEGORY_ICONS[category]])
         self.navigation.pack(fill="x")
         self.navigation.selection_set("All types")
         self.navigation.bind("<<TreeviewSelect>>", self.select_category)
         ttk.Separator(sidebar).pack(fill="x", pady=6)
-        ttk.Label(sidebar, text="DEVICES", style="Source.Caption.TLabel").pack(anchor="w", pady=(0, 5))
+        ttk.Label(sidebar, text="DEVICES", image=self.icons["drive"], compound="left", style="Source.Caption.TLabel").pack(anchor="w", pady=(0, 5))
         self.drive = tk.StringVar()
         self.drives = ttk.Combobox(sidebar, textvariable=self.drive, state="readonly", width=17)
         self.drives.pack(fill="x")
@@ -101,23 +109,29 @@ class Catalog:
         body.add(library, weight=4)
         self.tabs = ttk.Notebook(library)
         self.tabs.pack(fill='both', expand=True)
-        inspector = ttk.Frame(body, padding=(12, 10), style="Inspector.TFrame")
-        body.add(inspector, weight=0)
+        inspector_host = ttk.Frame(body, width=294, style="Inspector.TFrame")
+        inspector_host.pack_propagate(False)
+        body.add(inspector_host, weight=0)
+        self.file_inspector = ttk.Frame(inspector_host, padding=(12, 10), style="Inspector.TFrame")
+        self.show_inspector = ShowInspector(inspector_host, self.icons["tv"], self.show_selected,
+                                           self.popup_file_menu, self.edit_batch, lambda: self.grid_view.back())
+        inspector = self.file_inspector
+        inspector.pack(fill="both", expand=True)
         ttk.Label(inspector, text="SELECTED FILE", style="Inspector.Caption.TLabel").pack(anchor='w', pady=(0, 8))
         self.trash_button = ttk.Button(inspector, text='Move to Trash', command=self.trash_selected, state='disabled')
         self.trash_button.pack(side="bottom", fill='x', pady=3)
         self.lookup_button = ttk.Button(inspector, text='Look up online', command=self.lookup_selected, state='disabled')
         self.lookup_button.pack(side="bottom", fill='x', pady=3)
-        self.edit_button = ttk.Button(inspector, text='Edit metadata', command=self.edit_selected, state='disabled')
+        self.edit_button = ttk.Button(inspector, text='File Info', command=self.edit_selection, state='disabled')
         self.edit_button.pack(side="bottom", fill='x', pady=3)
-        self.detail_button = ttk.Button(inspector, text='File details', command=self.show_selected, state='disabled')
-        self.detail_button.pack(side="bottom", fill='x', pady=3)
+        self.copy_button = ttk.Button(inspector, text='Copy to folder', command=self.copy_selection, state='disabled')
+        self.copy_button.pack(side="bottom", fill='x', pady=3)
         self.inspector_art = ttk.Label(inspector, style="Inspector.TLabel")
         self.inspector_art.pack(anchor='center', pady=(4, 12))
         self.inspector_title = tk.StringVar(value='Select a file')
-        ttk.Label(inspector, textvariable=self.inspector_title, wraplength=190, style="Inspector.Title.TLabel").pack(anchor='w')
+        ttk.Label(inspector, textvariable=self.inspector_title, wraplength=240, style="Inspector.Title.TLabel").pack(anchor='w')
         self.inspector_text = tk.StringVar(value='Artwork and metadata appear here.')
-        ttk.Label(inspector, textvariable=self.inspector_text, wraplength=190, justify="left", style="Inspector.TLabel").pack(anchor='w', pady=10)
+        ttk.Label(inspector, textvariable=self.inspector_text, wraplength=240, justify="left", style="Inspector.TLabel").pack(anchor='w', pady=10)
         self.inventory_view = tk.StringVar(value="Covers")
         self.catalog = self.table("Inventory", [
             ("Drive", 120), ("Path on drive", 530), ("File type", 125),
@@ -139,14 +153,15 @@ class Catalog:
             switcher.pack(fill="x")
             for view in ("Covers", "List"):
                 ttk.Radiobutton(switcher, text=view, value=view, variable=self.inventory_view,
+                                image=self.icons["grid" if view == "Covers" else "list"], compound="left",
                                 command=self.change_inventory_view).pack(side="left", padx=(0, 8))
             self.grid_view = CoverGrid(frame, self.repository.cover_artwork,
-                                       self.update_inspector, self.show_selected)
+                                       self.update_inspector, self.show_selected, self.popup_file_menu, self.show_inspector.focus_episodes)
             self.grid_view.pack(fill="both", expand=True)
             content = ttk.Frame(frame)
             self.list_frame = content
         table = ttk.Treeview(content, columns=tuple(label for label, _ in columns),
-                             show="headings", style="Library.Treeview")
+                             show="headings", selectmode="extended", style="Library.Treeview")
         table.tag_configure("stripe", background="#eef2f8")
         table.entries = {}
         table.base_columns = columns
@@ -163,7 +178,113 @@ class Catalog:
         content.rowconfigure(0, weight=1)
         table.bind("<Double-1>", self.show_file)
         table.bind("<<TreeviewSelect>>", lambda _: self.update_inspector())
+        table.bind("<Return>", lambda _: self.edit_selection())
+        table.bind("<Shift-F10>", self.table_keyboard_menu)
+        table.bind("<Button-3>", self.table_file_menu)
+        if self.window.tk.call("tk", "windowingsystem") == "aqua":
+            for sequence in ("<Button-2>", "<Control-Button-1>"):
+                table.bind(sequence, self.table_file_menu)
         return table
+
+    def table_keyboard_menu(self, event):
+        self.popup_file_menu(event.widget.winfo_rootx() + 32, event.widget.winfo_rooty() + 36)
+        return "break"
+
+    def table_file_menu(self, event):
+        table = event.widget
+        item = table.identify_row(event.y)
+        if item:
+            if item not in table.selection():
+                table.selection_set(item)
+            table.focus(item)
+            self.popup_file_menu(event.x_root, event.y_root)
+        return "break"
+
+    def popup_file_menu(self, x, y):
+        entries = self.selected_entries()
+        if not entries:
+            return "break"
+        menu = tk.Menu(self.window, tearoff=False)
+        if len(entries) == 1:
+            menu.add_command(label="File Info", command=self.edit_selection, state="disabled" if self.busy else "normal")
+            menu.add_command(label="Saved location", command=self.show_location)
+            if not self.busy:
+                entry = entries[0]
+                if entry[2] in {"Movies & videos", "TV shows"}:
+                    menu.add_command(label="Look up online", command=lambda: self.lookup_selected(entry))
+                menu.add_separator()
+                menu.add_command(label="Copy to folder...", command=self.copy_selection)
+                menu.add_command(label="Rename file...", command=self.rename_selection)
+                menu.add_command(label="Move to Trash...", command=lambda: self.trash_selected(entry))
+        elif not self.busy:
+            menu.add_command(label=f"Edit metadata for {len(entries)} files...", command=self.edit_batch)
+            menu.add_command(label=f"Copy {len(entries)} files to folder...", command=self.copy_selection)
+        if menu.index("end") is not None:
+            try:
+                menu.tk_popup(x, y)
+            finally:
+                menu.grab_release()
+        return "break"
+
+    def edit_selection(self):
+        entries = self.selected_entries()
+        if len(entries) > 1:
+            self.edit_batch()
+        elif len(entries) == 1:
+            self.edit_selected(entries[0])
+
+    def edit_batch(self):
+        entries = self.selected_entries()
+        if self.busy or len(entries) < 2:
+            return
+        keys = [(entry[0], entry[1]) for entry in entries]
+        def save(updates):
+            count = self.service.update_metadata_batch(keys, updates)
+            self.refresh()
+            self.status.set(f"Catalog metadata updated for {count} files. Originals were not changed.")
+        edit_metadata_batch(self.window, len(keys), all(entry[2] == "TV shows" for entry in entries), save)
+
+    def copy_selection(self):
+        entries = self.selected_entries()
+        if self.busy or not entries:
+            return
+        keys = [(entry[0], entry[1]) for entry in entries]
+        folder = choose_copy_folder(self.window, keys)
+        if folder is None:
+            return
+        self.busy = True
+        self.copying = True
+        self.add.configure(state="disabled")
+        self.rescan.configure(state="disabled")
+        self.organize.configure(state="disabled")
+        self.update_dependency_button()
+        self.update_inspector()
+        self.status.set(f"Copying {len(keys)} selected files...")
+        def report(done, total, relative):
+            self.status.set(f"Copying {done:,} of {total:,}: {relative}")
+        def complete(result):
+            self.copying = False
+            self.finish_job()
+            kind, value = result
+            if kind != "complete":
+                messagebox.showerror("Copy stopped", str(value), parent=self.window)
+                return
+            self.status.set(f"Copied {len(value.copied)} files. Skipped {len(value.failed)}.")
+            if value.failed:
+                errors = "\n".join(f"{file.drive} / {file.relative}: {file.error}" for file in value.failed[:10])
+                suffix = f"\nAnd {len(value.failed) - 10} more." if len(value.failed) > 10 else ""
+                messagebox.showwarning("Some files could not be copied", errors + suffix, parent=self.window)
+        self.start_job(lambda progress: copy_catalog_files(self.service.database, keys, folder, progress=progress),
+                       report, complete)
+
+    def rename_selection(self):
+        entry = self.selected_entry()
+        if not entry or self.busy:
+            return
+        renamed = confirm_rename(self.window, self.service.database, entry)
+        if renamed:
+            self.refresh()
+            self.status.set(f"Renamed file to {Path(renamed).name}.")
 
     def focus_search(self, _=None):
         self.search_entry.focus_set()
@@ -201,20 +322,40 @@ class Catalog:
     def current_table(self):
         return (self.catalog, self.matches, self.organized)[self.tabs.index('current')]
 
-    def selected_entry(self):
+    def selected_entries(self):
         table = self.current_table()
         if table is self.catalog and self.inventory_view.get() == "Covers":
-            return table.entries.get(self.grid_view.selected_item)
-        selection = table.selection()
-        return table.entries.get(selection[0]) if selection else None
+            selected = self.show_inspector.selection() if self.grid_view.current_show else [self.grid_view.selected_item]
+        else:
+            selected = table.selection()
+        return [table.entries[item] for item in selected if item in table.entries]
+
+    def selected_entry(self):
+        entries = self.selected_entries()
+        return entries[0] if len(entries) == 1 else None
 
     def update_inspector(self):
-        entry = self.selected_entry()
+        show = self.grid_view.current_show if self.current_table() is self.catalog and self.inventory_view.get() == "Covers" else None
+        if show:
+            self.file_inspector.pack_forget()
+            self.show_inspector.set_show(show, self.busy)
+            self.show_inspector.pack(fill="both", expand=True)
+            return
+        self.show_inspector.pack_forget()
+        self.file_inspector.pack(fill="both", expand=True)
+        entries = self.selected_entries()
+        entry = entries[0] if len(entries) == 1 else None
         self.inspector_art.configure(image='')
         self.inspector_art.image = None
-        for button in (self.detail_button, self.edit_button, self.trash_button):
-            button.configure(state='normal' if entry and not self.busy else 'disabled')
+        self.edit_button.configure(text="File Info" if len(entries) < 2 else f"Edit metadata for {len(entries)} files",
+                                   state="normal" if entries and not self.busy else "disabled")
+        self.copy_button.configure(state="normal" if entries and not self.busy else "disabled")
+        self.trash_button.configure(state="normal" if entry and not self.busy else "disabled")
         self.lookup_button.configure(state='normal' if entry and not self.busy and entry[2] in {'Movies & videos', 'TV shows'} else 'disabled')
+        if len(entries) > 1:
+            self.inspector_title.set(f"{len(entries)} files selected")
+            self.inspector_text.set("Edit shared fields or copy the selected files. Original metadata is not changed.")
+            return
         if not entry:
             self.inspector_title.set('Select a file')
             self.inspector_text.set('Artwork and metadata appear here.')
@@ -292,6 +433,9 @@ class Catalog:
             self.show_selected()
 
     def show_selected(self):
+        self.edit_selection()
+
+    def show_location(self):
         entry = self.selected_entry()
         if entry is None:
             return
@@ -398,7 +542,15 @@ class Catalog:
             item = table.insert("", "end", values=values, tags=("stripe",) if position % 2 else ())
             table.entries[item] = entry
             if showing_covers:
-                covers.append(Cover(item, entry[0], entry[1], tags.get("Title") or Path(entry[1]).stem, row["size"]))
+                title = tags.get("Title") or Path(entry[1]).stem
+                if entry[2] == "TV shows":
+                    title = episode_title(entry[1], title, tags.get("Episode"))
+                covers.append(Cover(
+                    item, entry[0], entry[1], title, row["size"],
+                    category=entry[2], show=str(tags.get("Show") or ""),
+                    season=str(tags.get("Season") or ""), episode=str(tags.get("Episode") or ""),
+                    has_artwork=bool(row["has_artwork"]),
+                ))
         if showing_covers:
             self.grid_view.set_results(covers)
         self.update_inspector()
@@ -408,7 +560,7 @@ class Catalog:
             elif organized:
                 status = "Grouped by category — no files are moved. Available offline."
             elif showing_covers:
-                status = "Select a cover for details or online lookup. Double-click to see its saved location."
+                status = "Open a TV show to browse episodes. Right-click a file for actions."
             else:
                 status = "Double-click a file to see its saved location. Drive catalogs stay available offline."
             if len(rows) > 2000:
@@ -613,6 +765,9 @@ class Catalog:
         self.update_dependency_button()
 
     def close(self):
+        if self.copying:
+            messagebox.showinfo("Copy in progress", "Wait for the file copies to finish before quitting.", parent=self.window)
+            return
         if self.organizing:
             messagebox.showinfo("Organization in progress", "Wait for the file moves to finish before quitting.", parent=self.window)
             return
