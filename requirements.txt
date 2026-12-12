@@ -1,0 +1,3 @@
+# Source runtime helper for saving optional provider credentials in the OS vault.
+# Linux uses session-only credentials; offline catalog features do not need a vault.
+keyring==25.7.0; sys_platform == "darwin" or sys_platform == "win32"
