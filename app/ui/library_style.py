@@ -31,7 +31,8 @@ def configure_library_style(style):
     style.configure("Gallery.Title.TLabel", background="#ffffff", foreground=INK, font=(family, 25, "bold"))
     style.configure("GtkStrip.TFrame", background="#eef3fa")
     style.layout("Library.TNotebook.Tab", [])
-    style.configure("Library.TNotebook", background="#ffffff", borderwidth=0, padding=0)
+    style.configure("Library.TNotebook", background="#ffffff", borderwidth=0, padding=0,
+                    lightcolor="#ffffff", darkcolor="#ffffff", bordercolor="#ffffff", relief="flat")
     style.configure("Library.Tool.TButton", background="#f3f7fc", foreground="#315d8d",
                     borderwidth=0, padding=(8, 5), relief="flat")
     style.map("Library.Tool.TButton", background=[("active", "#e3eefb"), ("pressed", "#d3e5fb")])
