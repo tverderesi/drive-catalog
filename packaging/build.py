@@ -24,6 +24,7 @@ def main():
         raise SystemExit('Build on macOS or Windows, not Linux.')
     subprocess.run([sys.executable, '-m', 'PyInstaller', '--noconfirm', '--clean',
                     '--windowed', '--name', APP_NAME, '--distpath', str(dist),
+                    '--copy-metadata', 'keyring',
                     '--add-data', f'{assets / "drive_catalog.png"}:app/assets',
                     '--add-data', f'{assets / "tmdb-logo.png"}:app/assets',
                     '--add-data', f'{assets / "library-icons.png"}:app/assets',

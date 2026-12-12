@@ -46,14 +46,24 @@ def save_preferences(path, preferences):
             temporary.unlink(missing_ok=True)
 
 
-def open_preferences(parent, settings, on_save):
+def open_preferences(parent, settings, on_save, credentials=None, on_credential_change=lambda _: None,
+                     on_ai_settings=None):
     panel = tk.Toplevel(parent)
     panel.title("Drive Catalog Preferences")
     panel.transient(parent)
     panel.grab_set()
     panel.resizable(False, False)
-    frame = ttk.Frame(panel, padding=18, style="Inspector.TFrame")
-    frame.pack(fill="both", expand=True)
+    notebook = ttk.Notebook(panel)
+    notebook.pack(fill="both", expand=True)
+    frame = ttk.Frame(notebook, padding=18, style="Inspector.TFrame")
+    notebook.add(frame, text="Library")
+    if credentials is not None:
+        from app.ui.connections_preferences import add_connections_tab
+
+        connections = add_connections_tab(notebook, credentials, on_credential_change)
+        if on_ai_settings is not None:
+            ttk.Button(connections, text="Ask Catalog AI settings…",
+                       command=lambda: on_ai_settings(panel)).pack(anchor="w", pady=(8, 0))
     ttk.Label(frame, text="Library Preferences", style="Inspector.Title.TLabel").grid(row=0, columnspan=2, sticky="w")
     ttk.Label(frame, text="These settings affect only how the library is displayed.",
               style="Inspector.Hint.TLabel").grid(row=1, columnspan=2, sticky="w", pady=(5, 12))

@@ -8,6 +8,7 @@ from datetime import datetime
 from pathlib import Path
 from app.domain.classification import SYSTEM_VOLUME_DIRS, MEDIA, VIDEO, AUDIO, PICTURE, identify, content_type, is_system_artifact
 from app.infrastructure.database import open_db
+from app.infrastructure.drive_registry import available_label
 from app.infrastructure.media_metadata import inspect_media, thumbnail
 
 def walk_files(root, *, exclude_music=False):
@@ -59,6 +60,7 @@ def scan(database, label, root, progress, replace=False):
     progress(0, None, total)
 
     with closing(open_db(database)) as db, db:
+        db.execute("BEGIN IMMEDIATE")
         if replace:
             changed = db.execute("UPDATE drives SET root=?, scanned=? WHERE label=?",
                                  (str(root), datetime.now().isoformat(timespec="seconds"), label))
@@ -66,6 +68,7 @@ def scan(database, label, root, progress, replace=False):
                 raise ValueError("The selected catalog entry no longer exists.")
             db.execute("DELETE FROM files WHERE drive=?", (label,))
         else:
+            label = available_label(db, label)
             db.execute("INSERT INTO drives VALUES (?, ?, ?)",
                        (label, str(root), datetime.now().isoformat(timespec="seconds")))
         overrides = {row["path"]: (json.loads(row["fields"]), row["artwork"]) for row in db.execute("SELECT path, fields, artwork FROM metadata_overrides WHERE drive=?", (label,))}

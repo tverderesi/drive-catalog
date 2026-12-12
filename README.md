@@ -33,7 +33,7 @@ Use **Install media tools** to set up optional FFmpeg and Pillow support. The sc
 Select a movie or TV episode and choose **Look up online…** in the file inspector. Edit the suggested title and year, search, select a matching result, preview its details and poster, then save. The tool sends only the search title and optional year/season/episode values to the selected service; it never uploads a media file or the full local path. Imported tags and poster thumbnails are stored offline and survive rescans and organizer moves.
 
 - **TVmaze** — free, no API token needed for TV shows, including episode names and air dates. [TVmaze API](https://www.tvmaze.com/api), [CC BY-SA data license](https://creativecommons.org/licenses/by-sa/4.0/).
-- **TMDB** — movies and TV shows, with genres, release dates, descriptions, and posters. Enter your [API Read Access Token](https://www.themoviedb.org/settings/api) in the lookup dialog; it is remembered for the current session only. Alternatively set `TMDB_READ_TOKEN` in your environment. This product uses the TMDB API but is not endorsed or certified by TMDB.
+- **TMDB** — movies and TV shows, with genres, release dates, descriptions, and posters. Enter your [API Read Access Token](https://www.themoviedb.org/settings/api) in the lookup dialog; it is remembered for the current session if entered in lookup. To save it across restarts, use [Preferences → Connections](docs/connections.md) on macOS or Windows. Alternatively set `TMDB_READ_TOKEN` in your environment. This product uses the TMDB API but is not endorsed or certified by TMDB.
 
 Lookups are opt-in. Nothing is automatically matched, overwritten, or downloaded during a scan.
 
@@ -43,6 +43,10 @@ Pick a shared folder and publish each device's snapshot. Other computers can
 browse those catalogs read-only. Local mount paths, private notes, credentials
 and actual media stay on the publishing device. Read the
 [Library Sync guide](docs/library-sync.md) before sharing a folder.
+
+## Trakt
+
+Choose **Integrations → Trakt watched history** to read watched movies and TV episodes using your own Trakt application client ID and OAuth access token. The read is explicit, requires no Drive Catalog file access, and shows the results in a separate window. Results are not persisted; credentials are saved only if you explicitly use [Preferences → Connections](docs/connections.md). This is not a local watched-state import or scrobbling integration. See the [connector notes](docs/trakt-watched-connector.md).
 
 ## Downloads / native builds
 
@@ -106,3 +110,7 @@ tests/                  # automated regression tests
 `drive_catalog.py` remains a compatibility launcher; `python -m app` is also supported. The database format and location are unchanged.
 
 Design patterns: MVC-style presentation, read-side Repository, ordered Strategy chain for file classification, coalesced progress Observer, immutable move Command, and platform Adapters. Run the tests with `python3 -m unittest discover -v`.
+
+### Physical drive labels
+
+When adding a drive, choose a content type to get an optional suggested label such as `SW-001` for software or `MIX-001` for mixed drives. Use the same text on the enclosure. Open **Library actions → Drive labels** to see saved locations and counts, copy a label, or browse a drive's files. Changing a label updates the local catalog and preserves its metadata; it does not rename anything on the physical drive. Music remains excluded from new scans even if you choose a music label.

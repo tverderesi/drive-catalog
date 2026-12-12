@@ -52,3 +52,10 @@ def lookup_defaults(path, fields, category):
     else:
         name = re.split(r'(?i)(?:[ ._\-\[(]+)(?:\d{3,4}p|4k|2160p|bluray|web[- .]?dl|webrip|hdtv|x26[45]|hevc)\b', name)[0]
     return re.sub(r'[._]+', ' ', name).strip(' -[]()'), year if year.isdigit() and len(year) == 4 else '', str(visible.get('Season', '')), str(visible.get('Episode', ''))
+
+
+def episode_coordinates(season, episode):
+    values = (str(season).strip(), str(episode).strip())
+    if all(re.fullmatch(r"[0-9]{1,4}", value) for value in values):
+        return tuple(int(value) for value in values)
+    return None

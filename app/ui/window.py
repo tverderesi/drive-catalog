@@ -3,16 +3,20 @@ import json
 import sqlite3
 from pathlib import Path
 import tkinter as tk
-from tkinter import filedialog, messagebox, simpledialog, ttk
+from tkinter import filedialog, messagebox, ttk
 from app.domain.classification import LIBRARY_CATEGORIES, content_type
 from app.application.copy_files import copy_catalog_files
 from app.application.service import CatalogService
 from app.application.jobs import BackgroundJob
+from app.infrastructure.drive_registry import DriveRegistry
+from app.infrastructure.connection_credentials import ConnectionCredentials
 from app.infrastructure.manual_media import ShowDetailsRepository, save_file_info
 from app.domain.media_tags import technical_tags
 from app.domain.metadata import CATEGORY_COLUMNS, visible_metadata
 from app.domain.cover_library import Cover, ShowGroup, episode_title, release_year
 from app.ui.cover_grid import CoverGrid
+from app.ui.ask_catalog import open_ask_catalog, open_ai_settings
+from app.ui.drive_registry import DriveLabelDialog, open_drive_registry
 from app.ui.library_icons import CATEGORY_ICONS, library_icon
 from app.ui.mac_menus import bind_library_shortcuts, install_mac_menu
 from app.ui.library_preferences import open_preferences, read_preferences, save_preferences
@@ -22,6 +26,7 @@ from app.ui.manual_show_editor import open_show_editor
 from app.ui.metadata_editor import edit_metadata, edit_metadata_batch
 from app.ui.show_inspector import ShowInspector
 from app.ui.synced_catalog import open_synced_catalog
+from app.ui.trakt_dialog import open_trakt
 from app.ui.online_lookup import open_lookup
 
 def display_size(size):
@@ -49,10 +54,13 @@ class Catalog:
         self.service = service if service is not None else CatalogService(database)
         self.repository = self.service.repository
         self.show_details = ShowDetailsRepository(database)
+        self.drive_registry = DriveRegistry(database)
         self.preferences_path = Path(database).with_name("preferences.json")
         self.preferences = read_preferences(self.preferences_path)
         self.job = None
         self._tmdb_token = ""
+        self.connections = ConnectionCredentials()
+        self.ask_profile_path = Path(database).with_name("ask-ai.json")
         self.organizing = False
         self.copying = False
         self.busy = False
@@ -65,6 +73,12 @@ class Catalog:
         window.geometry("1108x710")
         window.minsize(900, 550)
         window.protocol("WM_DELETE_WINDOW", self.close)
+        menu = tk.Menu(window)
+        integrations = tk.Menu(menu, tearoff=False)
+        integrations.add_command(label="Trakt watched history...", command=self.open_trakt_history)
+        integrations.add_command(label="Ask Catalog…", command=self.ask_catalog)
+        menu.add_cascade(label="Integrations", menu=integrations)
+        window.configure(menu=menu)
         configure_library_style(ttk.Style(window))
         self.icons = {name: library_icon(window, name) for name in
                       {*CATEGORY_ICONS.values(), "drive", "search", "list", "plus", "more"}}
@@ -176,6 +190,7 @@ class Catalog:
             if category not in self.primary_categories:
                 categories.add_command(label=category, command=lambda category=category: self.choose_category(category))
         self.library_menu.add_cascade(label="More categories", menu=categories)
+        self.library_menu.add_command(label="Drive labels…", command=self.manage_drive_labels)
         self.library_menu.add_command(label="Preferences...", command=self.edit_preferences)
         self.library_menu.add_command(label="Library Sync...", command=self.open_sync_window)
         size = tk.Menu(self.library_menu, tearoff=False)
@@ -406,6 +421,12 @@ class Catalog:
             return
         self.sync_window = open_synced_catalog(self.window, self.service.database)
 
+    def open_trakt_history(self):
+        return open_trakt(self.window, saved_credentials=lambda: self.connections.read("trakt"))
+
+    def ask_catalog(self):
+        return open_ask_catalog(self.window, self.service.database, self.ask_profile_path, self.connections)
+
     def edit_preferences(self, _=None):
         def save(settings):
             save_preferences(self.preferences_path, settings)
@@ -414,7 +435,11 @@ class Catalog:
             self.grid_view.sort_by.set(settings.sort)
             self.grid_view.descending.set(False)
             self.choose_inventory_view(settings.view)
-        open_preferences(self.window, self.preferences, save)
+        def connection_changed(provider):
+            if provider == "tmdb":
+                self._tmdb_token = ""
+        open_preferences(self.window, self.preferences, save, self.connections, connection_changed,
+                         lambda parent: open_ai_settings(parent, self.ask_profile_path, self.connections))
         return "break"
 
     def choose_inventory_view(self, view):
@@ -570,7 +595,8 @@ class Catalog:
             self.refresh()
             self.status.set('Online metadata saved to the offline catalog.')
         open_lookup(self.window, self.service, category, relative, fields, save,
-                    lambda: self._tmdb_token, lambda value: setattr(self, '_tmdb_token', value))
+                    lambda: self._tmdb_token, lambda value: setattr(self, '_tmdb_token', value),
+                    saved_credentials=lambda: self.connections.read("tmdb"))
 
     def trash_selected(self, entry=None):
         entry = entry or self.selected_entry()
@@ -864,16 +890,25 @@ class Catalog:
         log.configure(state='disabled')
         ttk.Button(frame, text='Close', command=panel.destroy).pack(anchor='e', pady=(8, 0))
 
+    def manage_drive_labels(self):
+        def renamed(previous, label):
+            self.load_drives(label if self.drive.get() == previous else self.drive.get())
+            self.refresh()
+
+        def show_files(label):
+            self.load_drives(label)
+            self.search.set("")
+            self.navigation.selection_set("All types")
+            self.tabs.select(0)
+            self.choose_category("All types")
+
+        return open_drive_registry(self.window, self.drive_registry, renamed, show_files,
+                                   display_size, lambda: not (self.busy or self.copying or self.organizing))
+
     def add_drive(self):
-        label = simpledialog.askstring("Add drive", "Name this drive so you can identify it later.",
-                                      parent=self.window)
-        if not label or not label.strip():
-            return
-        label = label.strip()
-        if any(label.casefold() == value.casefold() for value in self.drive_labels):
-            messagebox.showerror("Name already used", "Choose a unique drive name.", parent=self.window)
-            return
-        self.choose_folder(label)
+        label = DriveLabelDialog(self.window, self.drive_labels).result
+        if label:
+            self.choose_folder(label)
 
     def rescan_drive(self):
         self.choose_folder(self.drive.get(), replace=True)
