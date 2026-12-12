@@ -62,6 +62,13 @@ class CoverGridTests(unittest.TestCase):
                          ["1", "2", "3", "6"])
         self.assertIs(ordered_covers(singles, "File size", True)[0], show)
 
+    def test_season_count_counts_distinct_regular_seasons_in_the_catalog(self):
+        episodes = tuple(Cover(str(i), "Alternate" if i % 2 else "Archive", f"{i}.mkv",
+                               f"Episode {i}", 1, "TV shows", "Show", season, "1")
+                         for i, season in enumerate(("1", "01", "3", "0", "", "unknown")))
+        self.assertEqual(ShowGroup("show", "Show", episodes).season_count, 2)
+        self.assertEqual(ShowGroup("show", "Show", episodes[-3:]).season_count, 0)
+
     def test_artwork_batch_matches_both_drive_and_path_and_refuses_oversized_input(self):
         with TemporaryDirectory() as directory:
             database = Path(directory) / 'fixture.sqlite3'
