@@ -68,70 +68,153 @@ jobs:
           path: release-assets/
           if-no-files-found: error
 
+  release-policy:
+    name: Verify automatic versioning
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      tag: ${{ steps.plan.outputs.tag }}
+      tags_hash: ${{ steps.plan.outputs.tags_hash }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts --no-fund --no-audit
+        working-directory: packaging/release
+      - run: npm test
+        working-directory: packaging/release
+      - name: Plan an automatic preview without write access
+        if: github.repository == 'tverderesi/drive-catalog' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        id: plan
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]]
+          if [[ "$(git rev-parse refs/remotes/origin/main)" != "$GITHUB_SHA" ]]; then
+            echo "Main has advanced; leave publishing to its newer build."
+            exit 0
+          fi
+          tag="$(node packaging/release/release-plan.mts)"
+          if [[ -z "$tag" ]]; then
+            echo "No new release-worthy commit. CI artifacts remain available."
+            exit 0
+          fi
+          tags_hash="$(git tag --merged HEAD --list 'v*' --sort=refname --format='%(refname) %(objectname)' | sha256sum | cut -d' ' -f1)"
+          printf 'tag=%s\ntags_hash=%s\n' "$tag" "$tags_hash" >> "$GITHUB_OUTPUT"
+
   release:
     name: Publish GitHub release
-    if: github.repository == 'tverderesi/drive-catalog' && github.event_name == 'push' && github.ref_type == 'tag' && github.event.created && !github.event.deleted
-    needs: assemble
+    if: >-
+      github.repository == 'tverderesi/drive-catalog' &&
+      github.event_name == 'push' &&
+      ((github.ref == 'refs/heads/main' && needs.release-policy.outputs.tag != '') ||
+      (github.ref_type == 'tag' && github.event.created && !github.event.deleted))
+    needs: [assemble, release-policy]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
       contents: write
     concurrency:
-      group: drive-catalog-release-${{ github.ref }}
+      group: drive-catalog-publish
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Validate the version tag and main lineage
+      - name: Validate version plan and main lineage
+        id: plan
         shell: bash
+        env:
+          PLANNED_TAG: ${{ needs.release-policy.outputs.tag }}
+          PLANNED_TAGS_HASH: ${{ needs.release-policy.outputs.tags_hash }}
         run: |
           set -euo pipefail
-          # vMAJOR.MINOR.PATCH, optionally with a SemVer prerelease suffix.
+          source_commit="$(git rev-parse --verify "$GITHUB_SHA^{commit}")"
+          [[ "$source_commit" == "$(git rev-parse HEAD)" ]]
+          git merge-base --is-ancestor "$source_commit" refs/remotes/origin/main
+          if [[ "$GITHUB_REF" == refs/heads/main ]]; then
+            if [[ "$(git rev-parse refs/remotes/origin/main)" != "$source_commit" ]]; then
+              echo "Main has advanced; leave publishing to its newer build."
+              exit 0
+            fi
+            [[ "$PLANNED_TAG" == *-preview.1 ]]
+            tags_hash="$(git tag --merged HEAD --list 'v*' --sort=refname --format='%(refname) %(objectname)' | sha256sum | cut -d' ' -f1)"
+            if [[ "$tags_hash" != "$PLANNED_TAGS_HASH" ]]; then
+              echo "::error::Release tags changed after planning. Rerun the full workflow; no tag or release was changed."
+              exit 1
+            fi
+            tag="$PLANNED_TAG"
+            mode=automatic
+          else
+            tag="$GITHUB_REF_NAME"
+            [[ "$(git rev-parse --verify "$GITHUB_REF^{commit}")" == "$source_commit" ]]
+            mode=manual
+          fi
           core='(0|[1-9][0-9]*)'
           identifier='(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)'
-          [[ "$GITHUB_REF_NAME" =~ ^v$core\.$core\.$core(-$identifier(\.$identifier)*)?$ ]]
-          tagged_commit="$(git rev-parse --verify "$GITHUB_REF^{commit}")"
-          [[ "$tagged_commit" == "$(git rev-parse HEAD)" && "$tagged_commit" == "$(git rev-parse --verify "$GITHUB_SHA^{commit}")" ]]
-          git merge-base --is-ancestor "$tagged_commit" refs/remotes/origin/main
+          [[ "$tag" =~ ^v$core\.$core\.$core(-$identifier(\.$identifier)*)?$ ]]
+          printf 'tag=%s\nmode=%s\nsource=%s\n' "$tag" "$mode" "$source_commit" >> "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        if: steps.plan.outputs.tag != ''
         with:
           name: verified-release-assets
           path: release-assets
-      - name: Stage assets and publish the completed draft
+      - name: Stage verified assets and publish the completed draft
+        if: steps.plan.outputs.tag != ''
         working-directory: release-assets
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.plan.outputs.tag }}
+          RELEASE_MODE: ${{ steps.plan.outputs.mode }}
+          SOURCE_SHA: ${{ steps.plan.outputs.source }}
         run: |
           set -euo pipefail
-          assets=(Drive-Catalog-macOS-arm64.zip Drive-Catalog-macOS-x86_64.zip Drive-Catalog-Windows-x64.exe SHA256SUMS.txt)
-          sha256sum -c SHA256SUMS.txt
-          check_remote_tag() {
-            remote_commit="$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_REF_NAME" --jq .sha)"
-            [[ "$remote_commit" == "$(git rev-parse HEAD)" ]]
-          }
-          check_remote_tag
+          binaries=(Drive-Catalog-macOS-arm64.zip Drive-Catalog-macOS-x86_64.zip Drive-Catalog-Windows-x64.exe)
+          assets=("${binaries[@]}" SHA256SUMS.txt)
+          [[ "$(find . -type f | wc -l)" -eq "${#assets[@]}" ]]
+          for asset in "${assets[@]}"; do test -s "$asset"; done
+          sha256sum "${binaries[@]}" | cmp - SHA256SUMS.txt
+
           # Include drafts; fail closed on API/network errors, and never overwrite.
           tags="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name')"
-          if grep -Fxq -- "$GITHUB_REF_NAME" <<< "$tags"; then
+          if grep -Fxq -- "$RELEASE_TAG" <<< "$tags"; then
             echo "::error::A release or draft already exists for this tag; no files were changed."
             exit 1
           fi
-          flags=()
-          if [[ "$GITHUB_REF_NAME" == *-* ]]; then flags+=(--prerelease --latest=false); fi
-          gh release create "$GITHUB_REF_NAME" "${assets[@]}" \
-            --repo "$GITHUB_REPOSITORY" --verify-tag --draft "${flags[@]}" \
-            --title "Drive Catalog $GITHUB_REF_NAME" \
+          if [[ "$RELEASE_MODE" == automatic ]]; then
+            remote_main="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)"
+            if [[ "$remote_main" != "$SOURCE_SHA" ]]; then
+              echo "Main has advanced; leave publishing to its newer build."
+              exit 0
+            fi
+            # Reserve an exact commit via an atomic create. Never move a tag or push to main.
+            # This token's tag creation won't trigger another workflow; publish here.
+            gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" \
+              -f ref="refs/tags/$RELEASE_TAG" -f sha="$SOURCE_SHA" --silent
+          fi
+          check_remote_tag() {
+            remote_commit="$(gh api "repos/$GITHUB_REPOSITORY/commits/$RELEASE_TAG" --jq .sha)"
+            [[ "$remote_commit" == "$SOURCE_SHA" ]]
+          }
+          check_remote_tag
+          gh release create "$RELEASE_TAG" "${assets[@]}" \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --draft --prerelease --latest=false \
+            --title "Drive Catalog $RELEASE_TAG" \
             --notes "$(
               printf '%s\n' 'Download the tested standalone build for Apple silicon, Intel Mac, or Windows x64.' \
                 'The macOS app is not notarized and the Windows executable is unsigned.' \
                 'Use SHA256SUMS.txt to verify the downloads.' \
                 "Build: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
             )"
-          actual="$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | sort)"
+          actual="$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | sort)"
           expected="$(printf '%s\n' "${assets[@]}" | sort)"
           [[ "$actual" == "$expected" ]]
           check_remote_tag
-          gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft=false
+          gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --draft=false
