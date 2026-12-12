@@ -21,20 +21,21 @@ def configure_library_style(style):
         if "DejaVu Sans" in families:
             family = "DejaVu Sans"
             default.configure(family=family, size=10)
-    style.configure("Library.Horizontal.TSeparator", background="#dbe5f0")
     style.configure("Library.TPanedwindow", background="#e1e9f2")
     style.configure("Sash", sashthickness=4)
     style.configure("Vertical.TScrollbar", background="#e2eaf6", troughcolor="#f6f9fd",
                     bordercolor="#e2eaf6", lightcolor="#e2eaf6", darkcolor="#e2eaf6", arrowsize=9)
-    style.configure("Library.Search.TEntry", fieldbackground="#ffffff", foreground=INK,
-                    bordercolor="#dadee9", lightcolor="#ffffff", darkcolor="#ffffff", padding=(8, 5))
+    style.configure("SearchBox.TFrame", background="#ffffff")
+    style.configure("SearchBox.TLabel", background="#ffffff", foreground=MUTED)
+    style.configure("SearchBox.Hint.TLabel", background="#ffffff", foreground=MUTED,
+                    font=(family, 8, "bold"))
     style.configure("SketchFooter.TFrame", background="#f5f8fc")
     style.configure("SketchFooter.TLabel", background="#f5f8fc", foreground=MUTED, font=(family, 9))
     style.configure("Shortcut.TLabel", background="#e7eef7", foreground="#38546f",
                     font=(family, 8, "bold"), padding=(5, 3))
     style.configure("Gallery.TFrame", background="#ffffff")
     style.configure("Gallery.TLabel", background="#ffffff", foreground=MUTED, font=(family, 10))
-    style.configure("Gallery.Title.TLabel", background="#ffffff", foreground=INK, font=(family, 25, "bold"))
+    style.configure("Gallery.Title.TLabel", background="#ffffff", foreground=INK, font=(family, 22, "bold"))
     style.configure("GtkStrip.TFrame", background="#eef3fa")
     style.layout("Library.TNotebook.Tab", [])
     style.configure("Library.TNotebook", background="#ffffff", borderwidth=0, padding=0,
@@ -50,7 +51,7 @@ def configure_library_style(style):
     style.configure("TButton", padding=(7, 4))
     style.configure("TRadiobutton", background=PANEL, foreground=INK)
     style.configure("TCheckbutton", background=PANEL, foreground=INK)
-    for name, color in (("Library", BACKGROUND), ("Source", SIDEBAR), ("Inspector", PANEL), ("Show", "#e8f0fc")):
+    for name, color in (("Library", BACKGROUND), ("Source", SIDEBAR), ("Inspector", PANEL), ("Show", "#e9f1fc")):
         style.configure(f"{name}.TFrame", background=color)
         style.configure(f"{name}.TLabel", background=color, foreground=INK)
         style.configure(f"{name}.Hint.TLabel", background=color, foreground=MUTED)
@@ -60,20 +61,29 @@ def configure_library_style(style):
                     font=(family, 13, "bold"))
     style.configure("Library.Section.TLabel", background=BACKGROUND, foreground=INK,
                     font=(family, 13, "bold"))
-    style.configure("Show.Title.TLabel", background="#e8f0fc", foreground=INK, font=(family, 17, "bold"))
+    style.configure("Show.Title.TLabel", background="#e9f1fc", foreground=INK, font=(family, 16, "bold"))
     style.configure("Inspector.Title.TLabel", background=PANEL, foreground=INK,
                     font=(family, 14, "bold"))
     style.configure("Source.Treeview", background=SIDEBAR, fieldbackground=SIDEBAR,
-                    foreground=INK, borderwidth=0, bordercolor=SIDEBAR, lightcolor=SIDEBAR, darkcolor=SIDEBAR, rowheight=36, indent=10, padding=0)
+                    foreground=INK, borderwidth=0, bordercolor=SIDEBAR, lightcolor=SIDEBAR, darkcolor=SIDEBAR, rowheight=39, indent=10, padding=0)
+    style.configure("Drive.Source.Treeview", rowheight=37)
+    style.configure("Inspector.Tool.TButton", background="#edf3fb", foreground="#315d8d",
+                    borderwidth=0, relief="flat")
+    style.map("Inspector.Tool.TButton", background=[("active", "#e4effe")])
+    style.configure("Inspector.Season.TCombobox", fieldbackground="#ffffff", background="#ffffff",
+                    bordercolor="#dbe5f1", lightcolor="#ffffff", darkcolor="#ffffff",
+                    arrowcolor=MUTED, padding=(7, 4), arrowsize=10)
+    style.map("Inspector.Season.TCombobox", fieldbackground=[("readonly", "#ffffff")],
+              selectbackground=[("readonly", "#ffffff")], selectforeground=[("readonly", INK)])
     style.configure("Library.Treeview", background="white", fieldbackground="white",
                     foreground=INK, rowheight=24)
     style.configure("Library.Treeview.Heading", background="#e7ebf0", foreground=INK,
                     padding=(6, 4), relief="flat")
-    style.map("Source.Treeview", background=[("selected", "#d6e7fc")], foreground=[("selected", "#1c5597")])
+    style.map("Source.Treeview", background=[("selected", "#d4e5fa")], foreground=[("selected", "#1c5597")])
     style.configure("Episode.Treeview", background=PANEL, fieldbackground=PANEL,
                     foreground=INK, rowheight=66, borderwidth=0, bordercolor=PANEL, lightcolor=PANEL, darkcolor=PANEL, padding=0)
     style.configure("Episode.Treeview.Heading", background=PANEL, foreground=MUTED, borderwidth=0)
-    style.map("Episode.Treeview", background=[("selected", "#e3efff")], foreground=[("selected", "#154d89")])
+    style.map("Episode.Treeview", background=[("selected", "#e4effe")], foreground=[("selected", "#1c2a3b")])
     for name in ("Library.Treeview",):
         style.map(name, background=[("selected", BLUE)], foreground=[("selected", "white")])
     for stem, color in (("Poster", "#ffffff"), ("ActivePoster", "#e8f1ff")):
@@ -85,7 +95,7 @@ def configure_library_style(style):
         style.configure(f"{stem}.Hint.TLabel", background=color, foreground=MUTED, font=(family, 9))
     style.configure("PosterFooter.TFrame", background="#ffffff")
     style.configure("PosterFooter.TLabel", background="#ffffff", foreground=MUTED, font=(family, 9))
-    for name, color, border in (("Show", "#e8f0fc", None), ("ActivePoster", "#e8f1ff", "#8ab3ec")):
+    for name, color, border in (("SearchBox", "#ffffff", "#dbe5f1"), ("Show", "#e9f1fc", None), ("ActivePoster", "#e8f1ff", "#8ab3ec")):
         round_frame(style, name, color, border)
 
 
