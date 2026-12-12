@@ -15,6 +15,14 @@ Drive Catalog indexes external drives so you can find files, browse media metada
 ## Getting started
 
 Run the app where your external drives are connected. You’ll need Python 3.10 or newer with Tkinter. Use `py drive_catalog.py` on Windows or `python3 drive_catalog.py` on macOS and Linux. Select **Add drive** and choose the drive’s root folder.
+To enable saved provider keys when running from source, install the vault helper with the same Python interpreter you use to launch the app:
+
+- macOS: `python3 -m pip install -r requirements.txt`
+- Windows: `py -m pip install -r requirements.txt`
+
+The standalone downloads already bundle the helper. Offline features and session-only AI credentials do not need it.
+
+
 
 Use **Install media tools** to set up optional FFmpeg and Pillow support. The scan shows a percentage, count, and current path. **Organized view** groups catalog files offline; **Organize files on drive** previews non-overwriting moves of loose files and single-category folders. The library excludes music so it can be managed independently by MusicBee. See the [full setup and usage guide](README.txt).
 
