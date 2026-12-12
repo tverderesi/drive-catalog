@@ -23,6 +23,7 @@ from app.ui.file_actions import choose_copy_folder, confirm_rename
 from app.ui.manual_show_editor import open_show_editor
 from app.ui.metadata_editor import edit_metadata, edit_metadata_batch
 from app.ui.show_inspector import ShowInspector
+from app.ui.trakt_dialog import open_trakt
 from app.ui.online_lookup import open_lookup
 
 def display_size(size):
@@ -67,6 +68,11 @@ class Catalog:
         window.geometry("1108x710")
         window.minsize(900, 550)
         window.protocol("WM_DELETE_WINDOW", self.close)
+        menu = tk.Menu(window)
+        integrations = tk.Menu(menu, tearoff=False)
+        integrations.add_command(label="Trakt watched history...", command=lambda: open_trakt(window))
+        menu.add_cascade(label="Integrations", menu=integrations)
+        window.configure(menu=menu)
         configure_library_style(ttk.Style(window))
         self.icons = {name: library_icon(window, name) for name in
                       {*CATEGORY_ICONS.values(), "drive", "search", "list", "plus", "more"}}
