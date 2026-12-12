@@ -367,6 +367,8 @@ class CoverGrid(ttk.Frame):
         if grouped:
             count = cover.episode_count
             subtitle = f"{count} {'episode' if count == 1 else 'episodes'}"
+            if seasons := cover.season_count:
+                subtitle += f"\n{seasons} {'season' if seasons == 1 else 'seasons'}"
             action = lambda group=cover: self.open_group(group)
             open_action = lambda _, group=cover: self.open_group(group, focus=True)
         else:
@@ -377,12 +379,13 @@ class CoverGrid(ttk.Frame):
         title = self.title_text(cover)
         tile = ttk.Frame(self.cards, style="Poster.TFrame", padding=5)
         self.bind_scroll(tile)
-        button = ttk.Button(tile, text=f"{title}\n{self.truncate(subtitle)}", image=fallback,
+        caption = subtitle if grouped else self.truncate(subtitle)
+        button = ttk.Button(tile, text=f"{title}\n{caption}", image=fallback,
                             compound="image", style="Poster.TButton", command=action)
         button.pack(anchor="w")
         title_label = ttk.Label(tile, text=title, style="Poster.Title.TLabel")
         title_label.pack(anchor="w", pady=(5, 0))
-        subtitle_label = ttk.Label(tile, text=self.truncate(subtitle), style="Poster.Hint.TLabel")
+        subtitle_label = ttk.Label(tile, text=caption, style="Poster.Hint.TLabel")
         if subtitle or not movie:
             subtitle_label.pack(anchor="w", pady=(1, 1))
         drive = None
