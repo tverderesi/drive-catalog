@@ -4,6 +4,8 @@ from pathlib import PurePosixPath
 import re
 from unicodedata import normalize
 
+from app.domain.media_tags import MediaTag
+
 SORT_KEYS = ("Title", "Drive", "File size")
 EPISODE_SORT = "Season / episode"
 
@@ -20,21 +22,24 @@ class Cover:
     season: str = ""
     episode: str = ""
     has_artwork: bool = False
+    technical: tuple[MediaTag, ...] = ()
 
 
 def episode_title(path, title, episode):
     """Keep a saved title; simplify the file-derived episode caption."""
     stem = PurePosixPath(path.replace(chr(92), "/")).stem
     if title and title != stem:
-        return title
+        clean = re.sub(r"(?i)\s+[([](?:[0-9]{3,4}[pi]|4k|8k)(?:[ ._-].*)?[)\]]?\s*$",
+                       "", title).rstrip()
+        return clean or title
     tail = re.split(r"(?i)(?:^|[._ -])(?:s[0-9]{1,2}[._ -]*e[0-9]{1,3}|[0-9]{1,2}x[0-9]{1,3})", stem, maxsplit=1)
     if len(tail) != 2:
         return title or stem
     release = re.split(
-        r"(?i)(?:^|[._ -])(?:[0-9]{3,4}[pi]|4k|8k|hevc|x26[45]|av1|web[._ -]?dl|bluray|amzn|(?:8|10|12)bit)(?:$|[._ -])",
+        r"(?i)(?:^|[._ (\[-])(?:[0-9]{3,4}[pi]|4k|8k|hevc|x26[45]|av1|web[._ -]?dl|bluray|amzn|(?:8|10|12)bit)(?:$|[._ )\]-])",
         tail[1], maxsplit=1,
     )[0]
-    clean = re.sub(r"[._]+", " ", release).strip(" -")
+    clean = re.sub(r"[._]+", " ", release).strip(" -([")
     return clean or (f"Episode {episode}" if episode else title or stem)
 
 

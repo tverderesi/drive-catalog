@@ -30,6 +30,9 @@ class CoverGridTests(unittest.TestCase):
         self.assertEqual(episode_title(path, "Saved title", "2"), "Saved title")
         short = "Show.S03E02.HEVC.mkv"
         self.assertEqual(episode_title(short, short[:-4], "2"), "Episode 2")
+        parenthetic = "Show.S01E02.Pilot (1080p x265 10bit).mkv"
+        self.assertEqual(episode_title(parenthetic, parenthetic[:-4], "2"), "Pilot")
+        self.assertEqual(episode_title(parenthetic, "Pilot (1080p", "2"), "Pilot")
 
     def test_tv_grouping_uses_show_metadata_and_keeps_every_copy(self):
         items = [

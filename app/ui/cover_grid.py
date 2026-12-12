@@ -1,4 +1,5 @@
 """Sortable, paginated cover gallery. Only the visible page loads artwork."""
+from dataclasses import replace
 from io import BytesIO
 import struct
 import tkinter as tk
@@ -46,7 +47,7 @@ def render_cover(master, blob, *, poster=False):
 
 
 class CoverGrid(ttk.Frame):
-    def __init__(self, parent, header, artwork, on_select, on_open, on_menu, on_show_enter):
+    def __init__(self, parent, header, artwork, on_select, on_open, on_menu, on_show_enter, show_details, on_show_edit):
         super().__init__(parent, style="Gallery.TFrame")
         self.artwork = artwork
         self.on_select = on_select
@@ -56,6 +57,9 @@ class CoverGrid(ttk.Frame):
         self.covers = []
         self.groups = {}
         self.on_show_enter = on_show_enter
+        self.show_details = show_details
+        self.on_show_edit = on_show_edit
+        self.collection_details = {}
         self.generated_covers = True
         self.page = 0
         self.selected_item = None
@@ -74,8 +78,7 @@ class CoverGrid(ttk.Frame):
         sort_menu.add_checkbutton(label="Descending", variable=self.descending, command=self.reorder)
         self.sort_control.configure(menu=sort_menu)
         self.canvas_section = ttk.Frame(self, style="Gallery.TFrame")
-        footer = ttk.Frame(self, style="Gallery.TFrame", padding=(8, 4))
-        footer.pack(fill="x", side="bottom")
+        self.footer = footer = ttk.Frame(self, style="Gallery.TFrame", padding=(8, 4))
         self.prev = ttk.Button(footer, text="Previous", style="Library.Tool.TButton", command=lambda: self.turn_page(-1))
         self.prev.pack(side="left")
         self.next = ttk.Button(footer, text="Next", style="Library.Tool.TButton", command=lambda: self.turn_page(1))
@@ -124,8 +127,20 @@ class CoverGrid(ttk.Frame):
     def current_show(self):
         return self.groups.get(self.selected_item[1]) if isinstance(self.selected_item, tuple) else None
 
+    @staticmethod
+    def supports_show_info(card):
+        return 0 < len(card.key) <= 512 and all(ord(char) >= 32 for char in card.key)
+
     def set_results(self, covers):
-        self.files = collect_shows(covers)
+        files = collect_shows(covers)
+        keys = [card.key for card in files if isinstance(card, ShowGroup) and self.supports_show_info(card)]
+        self.collection_details = self.show_details.get_many(keys)
+        self.files = [
+            replace(card, title=self.collection_details[card.key].title)
+            if isinstance(card, ShowGroup) and card.key in self.collection_details and self.collection_details[card.key].title
+            else card
+            for card in files
+        ]
         self.groups = {cover.key: cover for cover in self.files if isinstance(cover, ShowGroup)}
         self.reorder()
 
@@ -182,12 +197,20 @@ class CoverGrid(ttk.Frame):
         self.tiles.clear()
         self.images.clear()
         start = self.page * PAGE_SIZE
+        if len(self.covers) > PAGE_SIZE:
+            self.footer.pack(fill="x", side="bottom", before=self.canvas_section)
+        else:
+            self.footer.pack_forget()
         page_covers = self.covers[start:start + PAGE_SIZE]
         self.prev.state(["!disabled"] if start else ["disabled"])
         self.next.state(["!disabled"] if start + len(page_covers) < len(self.covers) else ["disabled"])
         self.count.configure(text=f"{start + 1:,} to {start + len(page_covers):,} of {len(self.covers):,}"
                              if page_covers else "No matching covers")
         if page_covers:
+            manual = self.show_details.get_many(
+                [card.key for card in page_covers if isinstance(card, ShowGroup) and card.key in self.collection_details],
+                include_artwork=True,
+            )
             art_covers = [cover.artwork if isinstance(cover, ShowGroup) else cover for cover in page_covers]
             art = self.artwork([(cover.drive, cover.path) for cover in art_covers if cover])
             for cover, source in zip(page_covers, art_covers):
@@ -195,7 +218,9 @@ class CoverGrid(ttk.Frame):
                 item = ("show", cover.key) if grouped else cover.item
                 category = "TV shows" if grouped else cover.category
                 fallback = self.placeholders.get(category, self.placeholder)
-                image = render_cover(self, art.get((source.drive, source.path)), poster=category in {"TV shows", "Movies & videos"}) if source else None
+                custom = manual.get(cover.key) if grouped else None
+                data = custom.artwork if custom and custom.artwork else art.get((source.drive, source.path)) if source else None
+                image = render_cover(self, data, poster=category in {"TV shows", "Movies & videos"})
                 if image is not None and (image.width(), image.height()) != ART_SIZE:
                     tile = tk.PhotoImage(master=self, width=ART_SIZE[0], height=ART_SIZE[1])
                     tile.put("#f3f6fc", to=(0, 0, *ART_SIZE))
@@ -273,6 +298,8 @@ class CoverGrid(ttk.Frame):
         if isinstance(cover, ShowGroup):
             menu = tk.Menu(self, tearoff=False)
             menu.add_command(label="Open episodes", command=lambda: self.open_group(cover, focus=True))
+            if self.supports_show_info(cover):
+                menu.add_command(label="Edit Show Info...", command=lambda: self.on_show_edit(cover))
             try:
                 menu.tk_popup(x, y)
             finally:
@@ -312,4 +339,7 @@ class CoverGrid(ttk.Frame):
             self.cards.columnconfigure(index, weight=int(index < columns), uniform="covers")
         self.columns = columns
         for index, (tile, _, _) in enumerate(self.tiles.values()):
-            tile.grid(row=index // columns, column=index % columns, padx=3, pady=3, sticky="n")
+            column = index % columns
+            tile.grid(row=index // columns, column=column,
+                      padx=(1, 5) if columns == 4 and column == 0 else (2, 4),
+                      pady=3, sticky="n")

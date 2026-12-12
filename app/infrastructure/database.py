@@ -31,6 +31,10 @@ def initialize(database):
                 drive TEXT REFERENCES drives(label), path TEXT NOT NULL, fields TEXT NOT NULL, artwork BLOB,
                 PRIMARY KEY (drive, path)
             );
+            CREATE TABLE IF NOT EXISTS show_details (
+                show_key TEXT PRIMARY KEY, title TEXT NOT NULL, year TEXT NOT NULL,
+                genre TEXT NOT NULL, overview TEXT NOT NULL, artwork BLOB
+            );
             CREATE TABLE IF NOT EXISTS file_details (
                 drive TEXT NOT NULL, path TEXT NOT NULL, fields TEXT NOT NULL,
                 artwork BLOB, PRIMARY KEY (drive, path),

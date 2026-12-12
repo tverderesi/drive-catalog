@@ -8,6 +8,8 @@ from app.domain.classification import LIBRARY_CATEGORIES, content_type
 from app.application.copy_files import copy_catalog_files
 from app.application.service import CatalogService
 from app.application.jobs import BackgroundJob
+from app.infrastructure.manual_media import ShowDetailsRepository, save_file_info
+from app.domain.media_tags import technical_tags
 from app.domain.metadata import CATEGORY_COLUMNS, visible_metadata
 from app.domain.cover_library import Cover, ShowGroup, episode_title
 from app.ui.cover_grid import CoverGrid
@@ -15,6 +17,7 @@ from app.ui.library_icons import CATEGORY_ICONS, library_icon
 from app.ui.library_preferences import open_preferences, read_preferences, save_preferences
 from app.ui.library_style import configure_library_style
 from app.ui.file_actions import choose_copy_folder, confirm_rename
+from app.ui.manual_show_editor import open_show_editor
 from app.ui.metadata_editor import edit_metadata, edit_metadata_batch
 from app.ui.show_inspector import ShowInspector
 from app.ui.online_lookup import open_lookup
@@ -43,6 +46,7 @@ class Catalog:
         self.window = window
         self.service = service if service is not None else CatalogService(database)
         self.repository = self.service.repository
+        self.show_details = ShowDetailsRepository(database)
         self.preferences_path = Path(database).with_name("preferences.json")
         self.preferences = read_preferences(self.preferences_path)
         self.job = None
@@ -81,7 +85,7 @@ class Catalog:
         ttk.Separator(main, style="Library.Horizontal.TSeparator").pack(fill="x")
         self.category = tk.StringVar(value="All types")
         self.visible_summary = tk.StringVar()
-        footer = ttk.Frame(main, style="SketchFooter.TFrame", padding=(14, 5))
+        footer = ttk.Frame(main, style="SketchFooter.TFrame", padding=(16, 12))
         footer.pack(side="bottom", fill="x")
         self.scan_progress = ttk.Progressbar(footer, maximum=100, mode="determinate")
         self.scan_progress.pack(fill="x", pady=(0, 5))
@@ -199,7 +203,7 @@ class Catalog:
         if title == "Inventory":
             self.grid_view = CoverGrid(frame, self.view_controls, self.repository.cover_artwork,
                                        self.update_inspector, self.show_selected, self.popup_file_menu,
-                                       self.show_inspector.focus_episodes)
+                                       self.show_inspector.focus_episodes, self.show_details, self.edit_show)
             self.grid_view.sort_by.set(self.preferences.sort)
             self.grid_view.generated_covers = self.preferences.generated_covers
             self.grid_view.sort_control.pack(side="right", padx=(6, 7))
@@ -427,7 +431,8 @@ class Catalog:
         show = self.grid_view.current_show if self.current_table() is self.catalog and self.inventory_view.get() == "Covers" else None
         if show:
             self.file_inspector.pack_forget()
-            self.show_inspector.set_show(show, self.busy)
+            extra = self.show_details.get(show.key) if show.key in self.grid_view.collection_details else None
+            self.show_inspector.set_show(show, self.busy, extra)
             self.show_inspector.pack(fill="both", expand=True)
             return
         self.show_inspector.pack_forget()
@@ -468,17 +473,34 @@ class Catalog:
             except tk.TclError:
                 pass
 
+    def edit_show(self, group):
+        if self.busy:
+            return
+        try:
+            saved = self.show_details.get(group.key)
+        except (ValueError, sqlite3.Error) as error:
+            messagebox.showerror("Show information unavailable", str(error), parent=self.window)
+            return
+
+        def save(details, artwork):
+            self.show_details.save(group.key, details, artwork=artwork)
+            self.refresh()
+            self.status.set("Show information updated. Episode files were not changed.")
+
+        open_show_editor(self.window, saved, group.title, save)
+
     def edit_selected(self, entry=None):
         entry = entry or self.selected_entry()
         if entry is not None and not self.busy:
             label, relative, category, _, _ = entry
             _, details = self.repository.file_details(label, relative)
             fields = json.loads(details['fields']) if details else {}
-            def save(updates):
-                self.service.update_metadata(label, relative, updates)
+            def save(updates, artwork):
+                save_file_info(self.service.database, label, relative, updates, artwork=artwork)
                 self.refresh()
                 self.status.set('Catalog metadata updated.')
-            edit_metadata(self.window, label, relative, category, fields, save)
+            edit_metadata(self.window, label, relative, category, fields, save,
+                          artwork=details["artwork"] if details else None)
 
     def lookup_selected(self, entry=None):
         entry = entry or self.selected_entry()
@@ -645,6 +667,7 @@ class Catalog:
                     category=entry[2], show=str(tags.get("Show") or ""),
                     season=str(tags.get("Season") or ""), episode=str(tags.get("Episode") or ""),
                     has_artwork=bool(row["has_artwork"]),
+                    technical=technical_tags(entry[1], tags) if entry[2] == "TV shows" else (),
                 ))
         if showing_covers:
             self.grid_view.set_results(covers)
@@ -665,7 +688,7 @@ class Catalog:
             elif organized:
                 status = "Grouped by category — no files are moved. Available offline."
             elif showing_covers:
-                status = "Open a TV show to browse episodes. Right-click a file for actions."
+                status = f"{selected}  /  {count:,} {noun}"
             else:
                 status = "Double-click a file to see its saved location. Drive catalogs stay available offline."
             if len(rows) > 2000:
