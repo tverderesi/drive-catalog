@@ -35,18 +35,22 @@ def self_test():
         row = catalog.catalog.get_children()[0]
         assert catalog.catalog.set(row, 'Show') == 'Example Show'
         assert catalog.catalog.set(row, 'Season') == '2'
-        assert row in catalog.grid_view.buttons
-        catalog.grid_view.buttons[row].invoke()
+        show = next(iter(catalog.grid_view.buttons))
+        assert show == ("show", "example show")
+        catalog.grid_view.buttons[show].invoke()
+        assert catalog.grid_view.current_show.key == "example show"
+        assert show in catalog.grid_view.buttons
+        catalog.show_inspector.focus_episodes()
         assert catalog.selected_entry()[1] == 'Example.Show.S02E04.mkv'
-        assert catalog.grid_view.images[row] is catalog.grid_view.placeholder
-        assert 'Episode: 4' in catalog.inspector_text.get()
-        assert str(catalog.lookup_button['state']) == 'normal'
+        assert catalog.grid_view.images[show] is catalog.grid_view.placeholders["TV shows"]
         from app.ui.online_lookup import open_lookup
         dialog = open_lookup(window, catalog.service, 'TV shows', 'Example.Show.S02E04.mkv', {},
                              lambda *_: None, lambda: '', lambda _: None)
         window.update_idletasks()
         assert dialog.title() == 'Look up online metadata'
         dialog.destroy()
+        catalog.grid_view.back()
+        assert catalog.grid_view.current_show is None and show in catalog.grid_view.buttons
         catalog.inventory_view.set("List")
         catalog.change_inventory_view()
         row = catalog.catalog.get_children()[0]

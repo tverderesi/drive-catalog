@@ -20,9 +20,11 @@ Use **Install media tools** to set up optional FFmpeg and Pillow support. The sc
 
 ## Media library interface
 
-- Browse the sortable cover grid, or switch Inventory to List for the detailed table. Covers use cached artwork and work with drives unplugged. Rescan with Pillow available to cache thumbnails for cataloged pictures. Missing artwork gets a placeholder.
+- Browse the sortable cover grid, or switch Inventory to List for the detailed table. TV episodes are grouped into one card per show; selecting a show leaves the grid in place and opens a season filter and episode list at right. Duplicate copies stay available. Use arrows and Enter in the grid, Escape to return from a show, and right-click or Shift+F10 for file actions. Covers use cached artwork and work with drives unplugged. Rescan with Pillow available to cache thumbnails for cataloged pictures. Missing artwork gets a placeholder.
 - Use the library and device filters in the left sidebar, with context-specific columns (TV show, season, episode, title, duration, and more), sortable headers, and a file inspector with saved artwork.
-- Edit catalog metadata and category from the file inspector. Corrections persist across rescans and organizer moves; original media tags are not overwritten.
+- Open **File Info** for editable catalog metadata and a separate read-only technical table. FFprobe values and filename hints are labeled separately.
+- Select several rows or episodes using Shift or Ctrl / Command to edit shared metadata. Only checked fields change, in a single catalog transaction; original media tags are not overwritten.
+- Select **Copy to folder** to copy files without moving or replacing them. **Rename file** previews a single physical rename, preserves the extension, and refuses unsafe or already-used names.
 - Move a selected file to the operating system Trash / Recycle Bin after confirming its full path. Unavailable recycling or changed/offline files produce an error rather than a permanent deletion attempt.
 - Physical organization previews loose files and single-category folders. Folders with multiple files move together; a folder containing exactly one file is flattened, and the source folder is removed only if empty. Existing targets and mixed/music folders are skipped. Successful moves remove the original path.
 

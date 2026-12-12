@@ -68,7 +68,9 @@ class CatalogRepository:
             else:
                 order = "content_type(files.path, root, fields), files.drive, files.path" if organized else "files.drive, files.path"
                 rows = db.execute(f"""
-                    SELECT files.*, root, fields {source} WHERE {match}
+                    SELECT files.*, root, fields,
+                           COALESCE(length(artwork) BETWEEN 1 AND 1048576, 0) AS has_artwork
+                    {source} WHERE {match}
                     ORDER BY {order} LIMIT 2001
                 """, params).fetchall()
         return rows
@@ -81,19 +83,42 @@ class CatalogRepository:
         if any(key not in allowed for key in updates):
             raise ValueError("Unsupported editable metadata field.")
         with closing(open_db(self.database)) as db, db:
-            if not db.execute('SELECT 1 FROM files WHERE drive=? AND path=?', (label, relative)).fetchone():
-                raise ValueError('This catalog entry no longer exists.')
-            row = db.execute('SELECT fields FROM file_details WHERE drive=? AND path=?', (label, relative)).fetchone()
-            fields = json.loads(row['fields']) if row else {}
-            row = db.execute('SELECT fields FROM metadata_overrides WHERE drive=? AND path=?', (label, relative)).fetchone()
-            overrides = json.loads(row['fields']) if row else {}
-            overrides.update(updates)
-            for key, value in updates.items():
-                if value:
-                    fields[key] = value
-                else:
-                    fields.pop(key, None)
-            db.execute('''INSERT INTO metadata_overrides(drive, path, fields, artwork) VALUES(?, ?, ?, ?)
-                ON CONFLICT(drive, path) DO UPDATE SET fields=excluded.fields, artwork=COALESCE(excluded.artwork,metadata_overrides.artwork)''', (label, relative, json.dumps(overrides, ensure_ascii=False), artwork))
-            db.execute('''INSERT INTO file_details(drive, path, fields, artwork) VALUES(?, ?, ?, ?)
-                ON CONFLICT(drive, path) DO UPDATE SET fields=excluded.fields, artwork=COALESCE(excluded.artwork,file_details.artwork)''', (label, relative, json.dumps(fields, ensure_ascii=False), artwork))
+            self._write_metadata(db, label, relative, updates, artwork)
+
+    def update_metadata_batch(self, entries, updates):
+        from app.domain.metadata import BULK_TAGS
+        keys = tuple(dict.fromkeys(entries))
+        if not 2 <= len(keys) <= 2000 or not updates or any(key not in BULK_TAGS for key in updates):
+            raise ValueError("Select at least two files and use shared metadata fields.")
+        with closing(open_db(self.database)) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            for label, relative in keys:
+                if "Show" in updates:
+                    row = db.execute("""SELECT content_type(files.path, root, fields)
+                        FROM files JOIN drives ON files.drive = drives.label
+                        LEFT JOIN file_details USING (drive, path) WHERE files.drive=? AND files.path=?""",
+                        (label, relative)).fetchone()
+                    if not row or row[0] != "TV shows":
+                        raise ValueError("Show name can only be changed for TV episodes.")
+                self._write_metadata(db, label, relative, updates, None)
+        return len(keys)
+
+    @staticmethod
+    def _write_metadata(db, label, relative, updates, artwork):
+        import json
+        if not db.execute('SELECT 1 FROM files WHERE drive=? AND path=?', (label, relative)).fetchone():
+            raise ValueError('This catalog entry no longer exists.')
+        row = db.execute('SELECT fields FROM file_details WHERE drive=? AND path=?', (label, relative)).fetchone()
+        fields = json.loads(row['fields']) if row else {}
+        row = db.execute('SELECT fields FROM metadata_overrides WHERE drive=? AND path=?', (label, relative)).fetchone()
+        overrides = json.loads(row['fields']) if row else {}
+        overrides.update(updates)
+        for key, value in updates.items():
+            if value:
+                fields[key] = value
+            else:
+                fields.pop(key, None)
+        db.execute('''INSERT INTO metadata_overrides(drive, path, fields, artwork) VALUES(?, ?, ?, ?)
+            ON CONFLICT(drive, path) DO UPDATE SET fields=excluded.fields, artwork=COALESCE(excluded.artwork,metadata_overrides.artwork)''', (label, relative, json.dumps(overrides, ensure_ascii=False), artwork))
+        db.execute('''INSERT INTO file_details(drive, path, fields, artwork) VALUES(?, ?, ?, ?)
+            ON CONFLICT(drive, path) DO UPDATE SET fields=excluded.fields, artwork=COALESCE(excluded.artwork,file_details.artwork)''', (label, relative, json.dumps(fields, ensure_ascii=False), artwork))

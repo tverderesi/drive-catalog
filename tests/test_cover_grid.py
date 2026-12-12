@@ -8,7 +8,8 @@ import unittest
 from app.application.service import CatalogService
 from app.infrastructure.database import initialize, open_db
 from app.infrastructure.repository import CatalogRepository
-from app.ui.cover_grid import Cover, PAGE_SIZE, ordered_covers, render_cover
+from app.domain.cover_library import Cover, EPISODE_SORT, ShowGroup, collect_shows, episode_title, ordered_covers
+from app.ui.cover_grid import PAGE_SIZE, render_cover
 
 
 class CoverGridTests(unittest.TestCase):
@@ -22,6 +23,34 @@ class CoverGridTests(unittest.TestCase):
         self.assertEqual(ordered_covers(covers, "Drive", False)[0].drive, "Archive")
         self.assertEqual(ordered_covers(covers, "Drive", True)[0].drive, "Travel")
         self.assertEqual(covers[0].path, "0.mkv")
+
+    def test_episode_display_name_omits_filename_release_tail_but_keeps_saved_title(self):
+        path = "Show.S03E02.Alzado.1080p.10bit.AMZN.WEB-DL.DDP5.1.HEVC.mkv"
+        self.assertEqual(episode_title(path, path[:-4], "2"), "Alzado")
+        self.assertEqual(episode_title(path, "Saved title", "2"), "Saved title")
+        short = "Show.S03E02.HEVC.mkv"
+        self.assertEqual(episode_title(short, short[:-4], "2"), "Episode 2")
+
+    def test_tv_grouping_uses_show_metadata_and_keeps_every_copy(self):
+        items = [
+            Cover("1", "One", "a.mkv", "Older", 25, "TV shows", "  A   Show  ", "1", "02"),
+            Cover("2", "Two", "b.mkv", "Older HD", 90, "TV shows", "a show", "01", "2", True),
+            Cover("3", "Two", "c.mkv", "Later", 45, "TV shows", "A Show", "1", "10"),
+            Cover("4", "Two", "d.mkv", "Untitled", 12, "TV shows"),
+            Cover("5", "One", "e.mkv", "Movie", 22, "Movies & videos", "A Show"),
+            Cover("6", "One", "f.mkv", "Unknown episode", 15, "TV shows", "A Show"),
+            Cover("7", "One", "g.mkv", "Other TV", 18, "TV shows", "A Show (2026)"),
+        ]
+        singles = collect_shows(items)
+        self.assertEqual([cover.item for cover in singles if isinstance(cover, Cover)], ["4", "5"])
+        show, reboot = [cover for cover in singles if isinstance(cover, ShowGroup)]
+        self.assertEqual((show.title, show.episode_count, len(show.episodes)), ("A Show", 3, 4))
+        self.assertEqual(reboot.title, "A Show (2026)")
+        self.assertEqual(show.artwork.item, "2")
+        self.assertEqual(show.drives, ["One", "Two"])
+        self.assertEqual([cover.item for cover in ordered_covers(show.episodes, EPISODE_SORT, False)],
+                         ["1", "2", "3", "6"])
+        self.assertIs(ordered_covers(singles, "File size", True)[0], show)
 
     def test_artwork_batch_matches_both_drive_and_path_and_refuses_oversized_input(self):
         with TemporaryDirectory() as directory:
