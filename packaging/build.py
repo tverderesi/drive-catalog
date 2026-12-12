@@ -26,6 +26,8 @@ def main():
                     '--windowed', '--name', APP_NAME, '--distpath', str(dist),
                     '--add-data', f'{assets / "drive_catalog.png"}:app/assets',
                     '--add-data', f'{assets / "tmdb-logo.png"}:app/assets',
+                    '--add-data', f'{assets / "library-icons.png"}:app/assets',
+                    '--add-data', f'{assets / "lucide-LICENSE"}:app/assets',
                     *flags, str(ROOT / 'drive_catalog.py')], cwd=ROOT, check=True)
     if sys.platform == 'darwin':
         bundle = dist / f'{APP_NAME}.app'
