@@ -35,8 +35,10 @@ def self_test():
         row = catalog.catalog.get_children()[0]
         assert catalog.catalog.set(row, 'Show') == 'Example Show'
         assert catalog.catalog.set(row, 'Season') == '2'
-        catalog.catalog.selection_set(row)
-        catalog.update_inspector()
+        assert row in catalog.grid_view.buttons
+        catalog.grid_view.buttons[row].invoke()
+        assert catalog.selected_entry()[1] == 'Example.Show.S02E04.mkv'
+        assert catalog.grid_view.images[row] is catalog.grid_view.placeholder
         assert 'Episode: 4' in catalog.inspector_text.get()
         assert str(catalog.lookup_button['state']) == 'normal'
         from app.ui.online_lookup import open_lookup
@@ -45,6 +47,12 @@ def self_test():
         window.update_idletasks()
         assert dialog.title() == 'Look up online metadata'
         dialog.destroy()
+        catalog.inventory_view.set("List")
+        catalog.change_inventory_view()
+        row = catalog.catalog.get_children()[0]
+        catalog.catalog.selection_set(row)
+        catalog.update_inspector()
+        assert 'Episode: 4' in catalog.inspector_text.get()
         catalog.navigation.selection_set('All types')
         catalog.select_category()
         assert 'Show' not in catalog.catalog['columns']

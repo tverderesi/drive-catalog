@@ -1,0 +1,72 @@
+"""Regression checks for gallery sort and bounded offline artwork reads."""
+from contextlib import closing
+from io import BytesIO
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+
+from app.application.service import CatalogService
+from app.infrastructure.database import initialize, open_db
+from app.infrastructure.repository import CatalogRepository
+from app.ui.cover_grid import Cover, PAGE_SIZE, ordered_covers, render_cover
+
+
+class CoverGridTests(unittest.TestCase):
+    def test_sort_uses_metadata_title_and_numeric_size_before_paging(self):
+        covers = [Cover(str(i), "Archive" if i % 2 else "Travel",
+                        f"{i}.mkv", f"Film {i:03}", i) for i in range(PAGE_SIZE + 1)]
+        self.assertEqual(ordered_covers(covers, "Title", False), covers)
+        by_size = ordered_covers(covers, "File size", True)
+        self.assertEqual(by_size[0].size, PAGE_SIZE)
+        self.assertEqual(by_size[PAGE_SIZE].size, 0)
+        self.assertEqual(ordered_covers(covers, "Drive", False)[0].drive, "Archive")
+        self.assertEqual(ordered_covers(covers, "Drive", True)[0].drive, "Travel")
+        self.assertEqual(covers[0].path, "0.mkv")
+
+    def test_artwork_batch_matches_both_drive_and_path_and_refuses_oversized_input(self):
+        with TemporaryDirectory() as directory:
+            database = Path(directory) / 'fixture.sqlite3'
+            initialize(database)
+            with closing(open_db(database)) as db, db:
+                db.executemany('INSERT INTO drives VALUES(?,?,?)',
+                               [('A', '/unplugged/a', 'fixture'), ('B', '/unplugged/b', 'fixture')])
+                for label, path, art in [('A', 'film.mkv', b'art-a'), ('B', 'film.mkv', b'art-b'),
+                                         ('B', 'other.mkv', b'x' * 1048577), ('A', 'blank.mkv', None)]:
+                    db.execute('INSERT INTO files VALUES(?,?,?,?,?,?)', (label, path, 1, path, 0, ''))
+                    db.execute('INSERT INTO file_details VALUES(?,?,?,?)', (label, path, '{}', art))
+            art = CatalogRepository(database).cover_artwork
+            self.assertEqual(art([('B', 'film.mkv'), ('B', 'other.mkv'), ('A', 'blank.mkv')]),
+                             {('B', 'film.mkv'): b'art-b'})
+            self.assertEqual(art([]), {})
+            with self.assertRaises(ValueError):
+                art([('A', 'film.mkv')] * (PAGE_SIZE + 1))
+
+    def test_explicit_picture_scan_caches_a_small_upright_preview(self):
+        try:
+            from PIL import Image
+        except ImportError:
+            self.skipTest("Pillow is optional in source installs")
+        with TemporaryDirectory() as directory:
+            root = Path(directory) / 'photos'
+            root.mkdir()
+            image = Image.new("RGB", (480, 240), "#41526f")
+            exif = image.getexif()
+            exif[274] = 6
+            picture = root / 'photo.jpg'
+            image.save(picture, exif=exif)
+            original = picture.read_bytes()
+            database = Path(directory) / 'catalog.sqlite3'
+            initialize(database)
+            repo = CatalogRepository(database)
+            CatalogService(database, repo).scan_drive('Photos', root, lambda *_: None)
+            picture.unlink()  # Grid artwork must still load with the source disconnected.
+            art = repo.cover_artwork([('Photos', 'photo.jpg')])
+            with Image.open(BytesIO(art[('Photos', 'photo.jpg')])) as preview:
+                self.assertEqual(preview.size, (56, 112))
+                self.assertFalse(preview.getexif())
+            self.assertNotEqual(art[('Photos', 'photo.jpg')], original)
+
+    def test_invalid_artwork_rejected_without_a_tk_decoder(self):
+        oversize_png = bytes.fromhex("89504e470d0a1a0a0000000d494844520000100000000020")
+        self.assertIsNone(render_cover(None, b'not an image'))
+        self.assertIsNone(render_cover(None, oversize_png))
