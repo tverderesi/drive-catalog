@@ -99,3 +99,7 @@ tests/                  # automated regression tests
 `drive_catalog.py` remains a compatibility launcher; `python -m app` is also supported. The database format and location are unchanged.
 
 Design patterns: MVC-style presentation, read-side Repository, ordered Strategy chain for file classification, coalesced progress Observer, immutable move Command, and platform Adapters. Run the tests with `python3 -m unittest discover -v`.
+
+### Physical drive labels
+
+When adding a drive, choose a content type to get an optional suggested label such as `SW-001` for software or `MIX-001` for mixed drives. Use the same text on the enclosure. Open **Library actions → Drive labels** to see saved locations and counts, copy a label, or browse a drive's files. Changing a label updates the local catalog and preserves its metadata; it does not rename anything on the physical drive. Music remains excluded from new scans even if you choose a music label.

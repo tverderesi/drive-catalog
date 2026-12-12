@@ -3,16 +3,18 @@ import json
 import sqlite3
 from pathlib import Path
 import tkinter as tk
-from tkinter import filedialog, messagebox, simpledialog, ttk
+from tkinter import filedialog, messagebox, ttk
 from app.domain.classification import LIBRARY_CATEGORIES, content_type
 from app.application.copy_files import copy_catalog_files
 from app.application.service import CatalogService
 from app.application.jobs import BackgroundJob
+from app.infrastructure.drive_registry import DriveRegistry
 from app.infrastructure.manual_media import ShowDetailsRepository, save_file_info
 from app.domain.media_tags import technical_tags
 from app.domain.metadata import CATEGORY_COLUMNS, visible_metadata
 from app.domain.cover_library import Cover, ShowGroup, episode_title, release_year
 from app.ui.cover_grid import CoverGrid
+from app.ui.drive_registry import DriveLabelDialog, open_drive_registry
 from app.ui.library_icons import CATEGORY_ICONS, library_icon
 from app.ui.mac_menus import bind_library_shortcuts, install_mac_menu
 from app.ui.library_preferences import open_preferences, read_preferences, save_preferences
@@ -48,6 +50,7 @@ class Catalog:
         self.service = service if service is not None else CatalogService(database)
         self.repository = self.service.repository
         self.show_details = ShowDetailsRepository(database)
+        self.drive_registry = DriveRegistry(database)
         self.preferences_path = Path(database).with_name("preferences.json")
         self.preferences = read_preferences(self.preferences_path)
         self.job = None
@@ -175,6 +178,7 @@ class Catalog:
             if category not in self.primary_categories:
                 categories.add_command(label=category, command=lambda category=category: self.choose_category(category))
         self.library_menu.add_cascade(label="More categories", menu=categories)
+        self.library_menu.add_command(label="Drive labels…", command=self.manage_drive_labels)
         self.library_menu.add_command(label="Preferences...", command=self.edit_preferences)
         size = tk.Menu(self.library_menu, tearoff=False)
         size.add_command(label="Larger Covers", command=lambda: self.grid_view.zoom_by(1))
@@ -853,16 +857,25 @@ class Catalog:
         log.configure(state='disabled')
         ttk.Button(frame, text='Close', command=panel.destroy).pack(anchor='e', pady=(8, 0))
 
+    def manage_drive_labels(self):
+        def renamed(previous, label):
+            self.load_drives(label if self.drive.get() == previous else self.drive.get())
+            self.refresh()
+
+        def show_files(label):
+            self.load_drives(label)
+            self.search.set("")
+            self.navigation.selection_set("All types")
+            self.tabs.select(0)
+            self.choose_category("All types")
+
+        return open_drive_registry(self.window, self.drive_registry, renamed, show_files,
+                                   display_size, lambda: not (self.busy or self.copying or self.organizing))
+
     def add_drive(self):
-        label = simpledialog.askstring("Add drive", "Name this drive so you can identify it later.",
-                                      parent=self.window)
-        if not label or not label.strip():
-            return
-        label = label.strip()
-        if any(label.casefold() == value.casefold() for value in self.drive_labels):
-            messagebox.showerror("Name already used", "Choose a unique drive name.", parent=self.window)
-            return
-        self.choose_folder(label)
+        label = DriveLabelDialog(self.window, self.drive_labels).result
+        if label:
+            self.choose_folder(label)
 
     def rescan_drive(self):
         self.choose_folder(self.drive.get(), replace=True)

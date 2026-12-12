@@ -104,3 +104,8 @@ Catalog storage
   home folder. To back it up, close the app before copying the database.
   The catalog contains paths, file sizes, match details, media metadata
   and artwork previews.
+
+Physical drive labels
+  Use Library actions -> Drive labels to copy a saved label, browse that
+  drive, or change its label without changing anything on the physical drive.
+  Mixed drives can use MIX-001, software SW-001, and so on.
