@@ -6,9 +6,10 @@ from tkinter import ttk, messagebox
 import webbrowser
 from app.application.jobs import BackgroundJob
 from app.domain.metadata import episode_coordinates, lookup_defaults
+from app.infrastructure.connection_credentials import CredentialStoreError
 
 
-def open_lookup(parent, service, category, relative, fields, save, get_token, set_token):
+def open_lookup(parent, service, category, relative, fields, save, get_token, set_token, saved_credentials=None):
     panel = tk.Toplevel(parent)
     panel.title('Look up online metadata')
     panel.geometry('910x700')
@@ -112,7 +113,7 @@ def open_lookup(parent, service, category, relative, fields, save, get_token, se
             items.clear()
             reset_preview()
             preview_message('Enter a title and choose Search.')
-            status.set('TVmaze requires no key.' if provider.get() == 'TVmaze' else 'TMDB requires a free non-commercial API read access token (kept only for this session).')
+            status.set('TVmaze requires no key.' if provider.get() == 'TVmaze' else 'TMDB uses a read access token. Enter one here for this session, or save one in Preferences → Connections.')
 
     def set_active(value):
         nonlocal active
@@ -141,14 +142,30 @@ def open_lookup(parent, service, category, relative, fields, save, get_token, se
                 done(value)
         panel.after(100, poll)
 
+    def tmdb_token_for(provider_name, entered):
+        if provider_name != "TMDB":
+            return ""
+        if entered or saved_credentials is None:
+            return entered
+        try:
+            stored = saved_credentials()
+        except CredentialStoreError as error:
+            status.set(str(error))
+            return None
+        return stored[0] if stored else ""
+
     def search():
         nonlocal selected_details
         q, y, p, t = search_title.get().strip(), search_year.get().strip(), provider.get(), token.get().strip()
         if not q or (y and (len(y) != 4 or not y.isdigit())):
             status.set('Enter a title and an optional four-digit release year.')
             return
-        if p == 'TMDB' and t:
-            set_token(t)
+        entered = t
+        t = tmdb_token_for(p, entered)
+        if t is None:
+            return
+        if p == 'TMDB' and entered:
+            set_token(entered)
         results.delete(*results.get_children())
         items.clear()
         selected_details = None
@@ -177,6 +194,9 @@ def open_lookup(parent, service, category, relative, fields, save, get_token, se
         se, ep, t = season_var.get().strip(), episode_var.get().strip(), token.get().strip()
         if category == 'TV shows' and ((se or ep) and episode_coordinates(se, ep) is None):
             status.set('Enter both numeric season and episode, or leave both blank for show-level metadata.')
+            return
+        t = tmdb_token_for(match.provider, t)
+        if t is None:
             return
         selected_details = None
         status.set('Fetching details and poster…')

@@ -4,9 +4,10 @@ from tkinter import ttk
 
 from app.application.jobs import BackgroundJob
 from app.infrastructure.trakt import TraktError, read_watched
+from app.infrastructure.connection_credentials import CredentialStoreError
 
 
-def open_trakt(parent, fetch=read_watched):
+def open_trakt(parent, fetch=read_watched, saved_credentials=None):
     panel = tk.Toplevel(parent)
     panel.title("Trakt watched history")
     panel.transient(parent)
@@ -29,7 +30,7 @@ def open_trakt(parent, fetch=read_watched):
         box = ttk.Entry(form, textvariable=variable, show="*" if secret else "")
         box.grid(row=index, column=1, sticky="ew", pady=2)
     form.columnconfigure(1, weight=1)
-    status = tk.StringVar(master=panel, value="Use credentials from your own Trakt application.")
+    status = tk.StringVar(master=panel, value="Enter credentials here for this read, or use saved credentials from Preferences → Connections.")
     table = ttk.Treeview(content, columns=("watched",), show="tree headings", style="Library.Treeview")
     table.heading("#0", text="Title")
     table.heading("watched", text="Watched")
@@ -81,6 +82,14 @@ def open_trakt(parent, fetch=read_watched):
         if pending:
             return
         key, bearer = client.get().strip(), token.get().strip()
+        if not key and not bearer and saved_credentials is not None:
+            try:
+                stored = saved_credentials()
+            except CredentialStoreError as error:
+                status.set(str(error))
+                return
+            if stored:
+                key, bearer = stored
         if not key or not bearer:
             status.set("Enter a Trakt client ID and OAuth access token.")
             return
