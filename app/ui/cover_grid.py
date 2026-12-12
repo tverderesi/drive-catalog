@@ -368,7 +368,7 @@ class CoverGrid(ttk.Frame):
             count = cover.episode_count
             subtitle = f"{count} {'episode' if count == 1 else 'episodes'}"
             if seasons := cover.season_count:
-                subtitle += f"\n{seasons} {'season' if seasons == 1 else 'seasons'}"
+                subtitle = f"{seasons} {'season' if seasons == 1 else 'seasons'}\n{subtitle}"
             action = lambda group=cover: self.open_group(group)
             open_action = lambda _, group=cover: self.open_group(group, focus=True)
         else:

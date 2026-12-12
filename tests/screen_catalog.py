@@ -144,7 +144,7 @@ def exercise(root, app, out):
     expected = [("show", title.casefold()) for title, _ in SHOWS]
     require(list(grid.buttons) == expected, "Title order or show grouping differs from the fixture.")
     require(grid.columns == 4, f"Expected four poster columns, got {grid.columns}.")
-    require(grid.tiles[expected[0]][2].cget("text") == "12 episodes\n2 seasons",
+    require(grid.tiles[expected[0]][2].cget("text") == "2 seasons\n12 episodes",
             "The show cover did not show the count on its own line.")
     grid.buttons[expected[0]].invoke()
     inspector = app.show_inspector
@@ -259,7 +259,7 @@ def exercise(root, app, out):
         grid.buttons[expected[0]].invoke()
     choose_season(root, inspector, "Season 1")
     require(len(inspector.table.get_children()) == 1, "Drive-filtered season should have one item.")
-    require(grid.tiles[expected[0]][2].cget("text").endswith("2 seasons"),
+    require(grid.tiles[expected[0]][2].cget("text").startswith("2 seasons\n"),
             "Available season count did not update from the filtered catalog.")
     screenshot(root, out / "04-portable-only.png")
 
