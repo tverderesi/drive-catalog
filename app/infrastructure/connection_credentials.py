@@ -1,6 +1,7 @@
 """Store provider credentials in an explicitly selected native OS vault."""
 
 import json
+import re
 import sys
 
 FIELDS = {"tmdb": 1, "trakt": 2}
@@ -41,15 +42,22 @@ class ConnectionCredentials:
         raise CredentialStoreError("The system credential store is unavailable. You can enter keys for this session instead.")
 
     @staticmethod
-    def _target(provider):
-        if provider not in FIELDS:
-            raise ValueError("Unknown provider.")
+    def _slots(provider):
+        if provider in FIELDS:
+            return FIELDS[provider]
+        if isinstance(provider, str) and re.fullmatch(r"ask-ai-[0-9a-f]{64}", provider):
+            return 1
+        raise ValueError("Unknown provider.")
+
+    @classmethod
+    def _target(cls, provider):
+        cls._slots(provider)
         return f"{NAMESPACE}.{provider}"
 
     def save(self, provider, values):
         target = self._target(provider)
         values = tuple(value.strip() for value in values)
-        if len(values) != FIELDS[provider] or any(not value or not value.isascii() or
+        if len(values) != self._slots(provider) or any(not value or not value.isascii() or
                                                   any(not 33 <= ord(ch) <= 126 for ch in value)
                                                   for value in values):
             raise ValueError("Fill in all fields with valid credential text.")
@@ -70,7 +78,7 @@ class ConnectionCredentials:
             if value is None:
                 return None
             data = json.loads(value)
-            if not isinstance(data, list) or len(data) != FIELDS[provider] or not all(isinstance(v, str) and v for v in data):
+            if not isinstance(data, list) or len(data) != self._slots(provider) or not all(isinstance(v, str) and v for v in data):
                 raise ValueError("Invalid vault record.")
             return tuple(data)
         except Exception:
