@@ -57,7 +57,9 @@ class ShowInspector(ttk.Frame):
         self.table = ttk.Treeview(rows, columns=("episode", "title", "technical", "action"),
                                   displaycolumns=("episode", "title", "action"), show="",
                                   selectmode="extended", height=6, style="Episode.Treeview")
-        for name, width in (("episode", 50), ("title", 181), ("technical", 165), ("action", 25)):
+        for name, title, width in (("episode", "Ep.", 50), ("title", "Episode", 181),
+                                   ("technical", "Technical details", 165), ("action", "", 25)):
+            self.table.heading(name, text=title, anchor="w" if name in {"title", "technical"} else "center")
             self.table.column(name, width=width, minwidth=18, stretch=name == "title",
                               anchor="w" if name == "title" else "center")
         self.table.tag_configure("stripe", background="#f8fafd")
@@ -143,7 +145,8 @@ class ShowInspector(ttk.Frame):
         if wide == self.wide_specs:
             return
         self.wide_specs = wide
-        self.table.configure(displaycolumns=("episode", "title", "technical", "action") if wide
+        self.table.configure(show="headings" if wide else "",
+                             displaycolumns=("episode", "title", "technical", "action") if wide
                              else ("episode", "title", "action"))
         for item, (number, cover) in self.visible_covers.items():
             self.table.item(item, values=self.episode_values(number, cover))
