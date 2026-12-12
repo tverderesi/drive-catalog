@@ -33,13 +33,13 @@ Use **Install media tools** to set up optional FFmpeg and Pillow support. The sc
 Select a movie or TV episode and choose **Look up online…** in the file inspector. Edit the suggested title and year, search, select a matching result, preview its details and poster, then save. The tool sends only the search title and optional year/season/episode values to the selected service; it never uploads a media file or the full local path. Imported tags and poster thumbnails are stored offline and survive rescans and organizer moves.
 
 - **TVmaze** — free, no API token needed for TV shows, including episode names and air dates. [TVmaze API](https://www.tvmaze.com/api), [CC BY-SA data license](https://creativecommons.org/licenses/by-sa/4.0/).
-- **TMDB** — movies and TV shows, with genres, release dates, descriptions, and posters. Enter your [API Read Access Token](https://www.themoviedb.org/settings/api) in the lookup dialog; it is remembered for the current session only. Alternatively set `TMDB_READ_TOKEN` in your environment. This product uses the TMDB API but is not endorsed or certified by TMDB.
+- **TMDB** — movies and TV shows, with genres, release dates, descriptions, and posters. Enter your [API Read Access Token](https://www.themoviedb.org/settings/api) in the lookup dialog; it is remembered for the current session if entered in lookup. To save it across restarts, use [Preferences → Connections](docs/connections.md) on macOS or Windows. Alternatively set `TMDB_READ_TOKEN` in your environment. This product uses the TMDB API but is not endorsed or certified by TMDB.
 
 Lookups are opt-in. Nothing is automatically matched, overwritten, or downloaded during a scan.
 
 ## Trakt
 
-Choose **Integrations → Trakt watched history** to read watched movies and TV episodes using your own Trakt application client ID and OAuth access token. The read is explicit, requires no Drive Catalog file access, and shows the results in a separate window. Credentials and results are not persisted. This is not a local watched-state import or scrobbling integration. See the [connector notes](docs/trakt-watched-connector.md).
+Choose **Integrations → Trakt watched history** to read watched movies and TV episodes using your own Trakt application client ID and OAuth access token. The read is explicit, requires no Drive Catalog file access, and shows the results in a separate window. Results are not persisted; credentials are saved only if you explicitly use [Preferences → Connections](docs/connections.md). This is not a local watched-state import or scrobbling integration. See the [connector notes](docs/trakt-watched-connector.md).
 
 ## Downloads / native builds
 

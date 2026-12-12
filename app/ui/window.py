@@ -9,6 +9,7 @@ from app.application.copy_files import copy_catalog_files
 from app.application.service import CatalogService
 from app.application.jobs import BackgroundJob
 from app.infrastructure.drive_registry import DriveRegistry
+from app.infrastructure.connection_credentials import ConnectionCredentials
 from app.infrastructure.manual_media import ShowDetailsRepository, save_file_info
 from app.domain.media_tags import technical_tags
 from app.domain.metadata import CATEGORY_COLUMNS, visible_metadata
@@ -56,6 +57,7 @@ class Catalog:
         self.preferences = read_preferences(self.preferences_path)
         self.job = None
         self._tmdb_token = ""
+        self.connections = ConnectionCredentials()
         self.organizing = False
         self.copying = False
         self.busy = False
@@ -70,7 +72,7 @@ class Catalog:
         window.protocol("WM_DELETE_WINDOW", self.close)
         menu = tk.Menu(window)
         integrations = tk.Menu(menu, tearoff=False)
-        integrations.add_command(label="Trakt watched history...", command=lambda: open_trakt(window))
+        integrations.add_command(label="Trakt watched history...", command=lambda: open_trakt(window, saved_credentials=lambda: self.connections.read("trakt")))
         menu.add_cascade(label="Integrations", menu=integrations)
         window.configure(menu=menu)
         configure_library_style(ttk.Style(window))
@@ -413,7 +415,10 @@ class Catalog:
             self.grid_view.sort_by.set(settings.sort)
             self.grid_view.descending.set(False)
             self.choose_inventory_view(settings.view)
-        open_preferences(self.window, self.preferences, save)
+        def connection_changed(provider):
+            if provider == "tmdb":
+                self._tmdb_token = ""
+        open_preferences(self.window, self.preferences, save, self.connections, connection_changed)
         return "break"
 
     def choose_inventory_view(self, view):
@@ -569,7 +574,8 @@ class Catalog:
             self.refresh()
             self.status.set('Online metadata saved to the offline catalog.')
         open_lookup(self.window, self.service, category, relative, fields, save,
-                    lambda: self._tmdb_token, lambda value: setattr(self, '_tmdb_token', value))
+                    lambda: self._tmdb_token, lambda value: setattr(self, '_tmdb_token', value),
+                    saved_credentials=lambda: self.connections.read("tmdb"))
 
     def trash_selected(self, entry=None):
         entry = entry or self.selected_entry()

@@ -13,6 +13,10 @@ def self_test():
     """Verify frozen imports, Tk and catalog construction without opening real data."""
     from PIL import Image
     import send2trash
+    if sys.platform in {"darwin", "win32"}:
+        from app.infrastructure.connection_credentials import native_backend
+        # Import the packaged backend without reading or writing real credentials.
+        assert native_backend() is not None
     assert Image is not None
     assert not send2trash.send2trash.__module__.endswith('.legacy')
     with TemporaryDirectory() as temporary:
