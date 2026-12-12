@@ -20,6 +20,7 @@ The profile file stores only endpoint and model. A key, if saved, is kept in
 the system vault and scoped to the exact endpoint, so changing services cannot
 send an old key to a new provider. HTTPS is required except for local loopback
 servers. Redirects are refused.
+If the vault is unavailable, **Use for this session** keeps a key in memory only until Drive Catalog quits.
 
 **Use AI** shows the exact question, endpoint, and model before sending. The
 model only turns that question into one validated search term or a list-drives

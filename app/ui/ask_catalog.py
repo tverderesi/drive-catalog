@@ -25,7 +25,7 @@ def open_ai_settings(parent, config_path, credentials):
 
         dialog.bind("<Destroy>", on_close)
     dialog.bind("<Escape>", lambda _: dialog.destroy())
-    content = ttk.Frame(dialog, padding=16)
+    content = ttk.Frame(dialog, padding=20, style="Inspector.TFrame")
     content.pack(fill="both", expand=True)
     saved = read_profile(config_path)
     preset = tk.StringVar(dialog, "Custom")
@@ -33,6 +33,9 @@ def open_ai_settings(parent, config_path, credentials):
     model = tk.StringVar(dialog, saved.model if saved else "")
     key = tk.StringVar(dialog)
     status = tk.StringVar(dialog, "Optional. Use a model ID provided by your AI service.")
+    ttk.Label(content, text="AI connection", style="Inspector.Title.TLabel").pack(anchor="w")
+    ttk.Label(content, text="Optional model for interpreting your catalog searches.",
+              style="Inspector.Hint.TLabel").pack(anchor="w", pady=(2, 13))
     selector = ttk.Combobox(content, textvariable=preset, values=("Custom", *PRESETS), state="readonly")
     selector.pack(anchor="w", fill="x")
     selector.bind("<<ComboboxSelected>>", lambda _: endpoint.set(PRESETS[preset.get()]) if preset.get() in PRESETS else None)
@@ -41,21 +44,29 @@ def open_ai_settings(parent, config_path, credentials):
         ("Model ID", model, ""),
         ("Optional API key", key, "*"),
     ):
-        ttk.Label(content, text=label).pack(anchor="w", pady=(7, 2))
+        ttk.Label(content, text=label, style="Inspector.TLabel").pack(anchor="w", pady=(7, 2))
         ttk.Entry(content, textvariable=variable, show=secret, width=58).pack(fill="x")
-    ttk.Label(content, text="Only the endpoint and model go in settings. The key stays in your system vault.",
-              wraplength=410).pack(anchor="w", pady=(9, 3))
-    ttk.Label(content, textvariable=status, wraplength=410).pack(anchor="w", pady=(3, 6))
+    ttk.Label(content, text="Only the endpoint and model go in settings. Save the key to your system vault or keep it in memory until you quit.",
+              style="Inspector.Hint.TLabel", wraplength=440).pack(anchor="w", pady=(9, 3))
+    ttk.Label(content, textvariable=status, style="Inspector.Hint.TLabel", wraplength=440).pack(anchor="w", pady=(3, 6))
     buttons = ttk.Frame(content)
     buttons.pack(fill="x")
 
-    def persist():
+    def persist(session_only=False):
+        active_key = key.get().strip()
         try:
             selected = profile(endpoint.get(), model.get())
-            if key.get().strip():
-                credentials.save(selected.credential_slot, (key.get(),))
+            if session_only and not active_key:
+                raise ValueError("Enter an API key to use it for this session.")
+            if not session_only and active_key:
+                credentials.save(selected.credential_slot, (active_key,))
             save_profile(config_path, selected)
-        except (ValueError, OSError, CredentialStoreError) as error:
+            if session_only:
+                credentials.save_for_session(selected.credential_slot, (active_key,))
+        except CredentialStoreError:
+            status.set("Couldn’t save the key to your system vault. Choose Use for this session to keep it only in memory.")
+            return
+        except (ValueError, OSError) as error:
             status.set(str(error) if not isinstance(error, OSError) else "The connection settings could not be saved.")
             return
         key.set("")
@@ -64,16 +75,22 @@ def open_ai_settings(parent, config_path, credentials):
     def forget():
         try:
             selected = profile(endpoint.get(), model.get())
-            credentials.forget(selected.credential_slot)
-        except (ValueError, CredentialStoreError) as error:
+        except ValueError as error:
             status.set(str(error))
+            return
+        cleared = credentials.clear_session(selected.credential_slot)
+        key.set("")
+        try:
+            credentials.forget(selected.credential_slot)
+        except CredentialStoreError:
+            status.set(("Session key cleared. " if cleared else "") + "Could not check or remove the vault key.")
         else:
-            key.set("")
-            status.set("Saved key removed for this endpoint.")
+            status.set("Key removed for this endpoint.")
 
-    ttk.Button(buttons, text="Save connection", command=persist).pack(side="right")
-    ttk.Button(buttons, text="Forget saved key", command=forget).pack(side="left")
-    ttk.Button(buttons, text="Cancel", command=dialog.destroy).pack(side="right", padx=6)
+    ttk.Button(buttons, text="Save connection", style="Inspector.Tool.TButton", command=persist).pack(side="right")
+    ttk.Button(buttons, text="Use for this session", command=lambda: persist(session_only=True)).pack(side="right", padx=6)
+    ttk.Button(buttons, text="Forget key", command=forget).pack(side="left")
+    ttk.Button(buttons, text="Cancel", command=dialog.destroy).pack(side="left", padx=6)
     return dialog
 
 
@@ -224,7 +241,7 @@ def open_ask_catalog(parent, database, config_path, credentials, ai_translate=tr
 
         def work(_):
             try:
-                credentials_found = credentials.read(config.credential_slot)
+                credentials_found = credentials.read_effective(config.credential_slot)
             except CredentialStoreError:
                 # Local servers do not need an API key. A remote server can
                 # still reject an uncredentialed request without exposing data.

@@ -91,7 +91,7 @@ def open_trakt(parent, fetch=read_watched, saved_credentials=None):
             if stored:
                 key, bearer = stored
         if not key or not bearer:
-            status.set("Enter a Trakt client ID and OAuth access token.")
+            status.set("Connect in Preferences → Connections, or enter a client ID and access token.")
             return
         client.set("")
         token.set("")
@@ -109,7 +109,7 @@ def open_trakt(parent, fetch=read_watched, saved_credentials=None):
             return
         panel.destroy()
 
-    read_button = ttk.Button(controls, text="Read from Trakt", command=read)
+    read_button = ttk.Button(controls, text="Read from Trakt", command=read, style="Primary.TButton")
     read_button.pack(side="left")
     ttk.Button(controls, text="Close", command=close).pack(side="right")
     panel.protocol("WM_DELETE_WINDOW", close)

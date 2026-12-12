@@ -1,7 +1,6 @@
 # Library screen checks
 
-At a fixed 1108×710 client area, compare the actual app with the approved
-sketch using the same synthetic sample library and cover art. The fixture
+At a fixed 1108×710 client area, exercise the actual app with a synthetic library. Passing an earlier sketch uses its cover art for a comparison; the in-line episode layout intentionally differs from the original side-panel composition. The fixture
 creates a temporary SQLite catalog; it never opens your real catalog or sends
 data to another service.
 

@@ -31,6 +31,7 @@ def native_backend():
 class ConnectionCredentials:
     def __init__(self, backend_provider=native_backend):
         self._backend_provider = backend_provider
+        self._session = {}
 
     def _backend(self):
         try:
@@ -54,19 +55,33 @@ class ConnectionCredentials:
         cls._slots(provider)
         return f"{NAMESPACE}.{provider}"
 
-    def save(self, provider, values):
-        target = self._target(provider)
+    @classmethod
+    def _validated(cls, provider, values):
         values = tuple(value.strip() for value in values)
-        if len(values) != self._slots(provider) or any(not value or not value.isascii() or
+        if len(values) != cls._slots(provider) or any(not value or not value.isascii() or
                                                   any(not 33 <= ord(ch) <= 126 for ch in value)
                                                   for value in values):
             raise ValueError("Fill in all fields with valid credential text.")
-        payload = json.dumps(values, separators=(",", ":"))
+        return values
+
+    def save_for_session(self, provider, values):
+        self._session[self._target(provider)] = self._validated(provider, values)
+
+    def clear_session(self, provider):
+        return self._session.pop(self._target(provider), None) is not None
+
+    def read_effective(self, provider):
+        return self._session.get(self._target(provider)) or self.read(provider)
+
+    def save(self, provider, values):
+        target = self._target(provider)
+        payload = json.dumps(self._validated(provider, values), separators=(",", ":"))
         if len(payload.encode("utf-16-le")) > 2400:
             raise ValueError("The credentials are too long for the system credential store.")
         backend = self._backend()
         try:
             backend.set_password(target, ACCOUNT, payload)
+            self.clear_session(provider)
         except Exception:
             raise CredentialStoreError("Could not save to the system credential store.") from None
 
