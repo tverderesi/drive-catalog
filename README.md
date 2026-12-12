@@ -15,6 +15,14 @@ Drive Catalog indexes external drives so you can find files, browse media metada
 ## Getting started
 
 Run the app where your external drives are connected. You’ll need Python 3.10 or newer with Tkinter. Use `py drive_catalog.py` on Windows or `python3 drive_catalog.py` on macOS and Linux. Select **Add drive** and choose the drive’s root folder.
+To enable saved provider keys when running from source, install the vault helper with the same Python interpreter you use to launch the app:
+
+- macOS: `python3 -m pip install -r requirements.txt`
+- Windows: `py -m pip install -r requirements.txt`
+
+The standalone downloads already bundle the helper. Offline features and session-only AI credentials do not need it.
+
+
 
 Use **Install media tools** to set up optional FFmpeg and Pillow support. The scan shows a percentage, count, and current path. **Organized view** groups catalog files offline; **Organize files on drive** previews non-overwriting moves of loose files and single-category folders. The library excludes music so it can be managed independently by MusicBee. See the [full setup and usage guide](README.txt).
 
@@ -57,12 +65,25 @@ The native package is generated under `dist/`. The build runs a startup smoke te
 
 ### Publish a new version
 
-Green pushes to `main` can publish previews automatically. Use Conventional Commit
-titles for squash merges: `fix:` bumps the patch, `feat:` bumps the minor, and
-`!:` or a `BREAKING CHANGE:` footer bumps the major. The semantic-release
-commit analyzer decides the highest bump since the latest reachable version
-tag. A docs or maintenance-only push still builds artifacts, but does not
-publish. Automatic versions use `vMAJOR.MINOR.PATCH-preview.1`; the build
+Main and pull requests run Linux Python/Tk and version-policy tests without native packaging.
+To select a batch for the next preview, fast-forward the `release` branch to an exact, tested `main` commit:
+
+```sh
+git fetch origin
+git switch release
+git merge --ff-only <tested-main-commit-sha>
+git push origin release
+```
+
+The branch is a release pointer, not a place for additional code changes. Its commits must come from main.
+Promoting a commit does not build it immediately. GitHub checks once daily at 03:17 UTC (00:17 in Brasília).
+To release sooner, open **Actions → Test and release Drive Catalog → Run workflow** on the default branch
+and check **Publish the next SemVer preview from the release branch**. Without that box, manual runs build artifacts only.
+Both preview paths skip packaging when there is no release-worthy commit.
+
+Use Conventional Commit titles on main: `fix:` bumps patch, `feat:` bumps minor, and `!:`
+or a `BREAKING CHANGE:` footer bumps major. The analyzer checks first-parent history since the
+latest reachable release tag. Automatic versions use `vMAJOR.MINOR.PATCH-preview.1`; the build
 products are not signed or notarized, and no automated release is marked latest.
 
 To cut a manual build and release, push a new version tag from `main` history.
@@ -75,12 +96,12 @@ git tag v0.1.1-preview.1
 git push origin v0.1.1-preview.1
 ```
 
-GitHub Actions runs the same native tests and smoke builds as a pull request. It publishes the three direct downloads and `SHA256SUMS.txt` only after all builds succeed and the full asset set is verified. All releases from this workflow are previews, even when an operator supplies
+Scheduled or requested previews with new release-worthy commits, explicit version tags, and manual artifact-only runs build and smoke-test the native apps. Release runs publish the three direct downloads and `SHA256SUMS.txt` only after all builds succeed and the full asset set is verified. All releases from this workflow are previews, even when an operator supplies
 a tag without the suffix. The release job refuses existing releases or drafts
 instead of overwriting them. If a run fails after reserving a tag, inspect the
 run's verified artifacts and any existing draft before publishing manually.
 If another release tag changes while a preview is being prepared, rerun all
-jobs to replan without moving tags. Pull requests, non-main branches and manual build-only
+jobs to replan without moving tags. Pull requests, ordinary branch pushes, and manual build-only
 dispatches never publish. Tag restrictions still apply; automatic releasing
 uses only GitHub Actions' built-in token and does not bypass a ruleset.
 

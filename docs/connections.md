@@ -1,5 +1,7 @@
 # Optional connection credentials
 
+If you run from source, use the same Python interpreter as the launcher to install the native vault helper: `python3 -m pip install -r requirements.txt` on macOS, or `py -m pip install -r requirements.txt` on Windows. Standalone builds bundle it. The app does not install packages automatically. Session-only keys do not use the vault.
+
 Open **Preferences → Connections** to save a TMDB API Read Access Token or a
 Trakt client ID and OAuth access token. Saving credentials never contacts a
 provider. An explicit TMDB lookup or Trakt history read can use the saved

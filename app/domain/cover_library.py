@@ -82,6 +82,11 @@ class ShowGroup:
         return len(keys)
 
     @property
+    def season_count(self):
+        seasons = {episode_order(cover)[0] for cover in self.episodes}
+        return sum(kind == 0 and number > 0 for kind, number in seasons)
+
+    @property
     def artwork(self):
         return next((cover for cover in self.episodes if cover.has_artwork), None)
 

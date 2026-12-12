@@ -109,7 +109,7 @@ def open_trakt(parent, fetch=read_watched, saved_credentials=None):
             return
         panel.destroy()
 
-    read_button = ttk.Button(controls, text="Read from Trakt", command=read)
+    read_button = ttk.Button(controls, text="Read from Trakt", command=read, style="Primary.TButton")
     read_button.pack(side="left")
     ttk.Button(controls, text="Close", command=close).pack(side="right")
     panel.protocol("WM_DELETE_WINDOW", close)
