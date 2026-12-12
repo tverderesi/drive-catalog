@@ -82,7 +82,7 @@ class ConnectionCredentialsTests(unittest.TestCase):
             notebook.select(1)
             root.update()
             entries = [child for child in descendants(panel) if isinstance(child, ttk.Entry) and child.cget("show")]
-            self.assertEqual(len(entries), 3)
+            self.assertEqual(len(entries), 2)  # TMDB and Trakt tokens; the client ID is public.
             self.assertTrue(all(child.get() == "" for child in entries))
             self.assertEqual(vault.calls, [])
             buttons = {child.cget("text"): child for child in descendants(panel) if isinstance(child, ttk.Button)}
