@@ -12,6 +12,8 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode, urlparse
 from urllib.request import Request, build_opener, HTTPSHandler, HTTPRedirectHandler
 
+from app.domain.metadata import episode_coordinates
+
 
 @dataclass(frozen=True)
 class Match:
@@ -133,10 +135,19 @@ def artwork_png(url):
         return None
 
 
+def _check_episode(payload, keys, expected):
+    actual = tuple(payload.get(key) for key in keys)
+    if any(type(value) is not int for value in actual) or actual != expected:
+        raise ValueError("The provider returned a different episode than the requested season and episode.")
+
+
 def details(match, category, season='', episode='', token=''):
     tv = category == 'TV shows'
     season, episode = str(season).strip(), str(episode).strip()
-    episode_known = tv and season.isdigit() and episode.isdigit()
+    coordinates = episode_coordinates(season, episode) if tv else None
+    if tv and (season or episode) and coordinates is None:
+        raise ValueError("Enter both numeric season and episode, or leave both blank.")
+    episode_known = coordinates is not None
     fields = {'Metadata source': match.provider, 'Source URL': match.fields.get('Source URL', ''), 'Overview': match.overview, 'Date': match.date}
     image = match.image_url
     if match.provider == 'TVmaze':
@@ -144,22 +155,28 @@ def details(match, category, season='', episode='', token=''):
         fields['Show'] = match.title
         if episode_known:
             data = _json(f'https://api.tvmaze.com/shows/{match.identifier}/episodebynumber?' + urlencode({'season': season, 'number': episode}))
+            _check_episode(data, ("season", "number"), coordinates)
             fields.update({'Title': data.get('name'), 'Season': season, 'Episode': episode, 'Date': data.get('airdate'), 'Overview': _plain(data.get('summary')) or match.overview, 'Source URL': data.get('url') or fields['Source URL']})
-    else:
+    elif match.provider == 'TMDB':
         token = token.strip() or os.environ.get('TMDB_READ_TOKEN', '').strip()
         if not token:
             raise ValueError('Enter your TMDB API Read Access Token.')
         kind = 'tv' if tv else 'movie'
         base = f'https://api.themoviedb.org/3/{kind}/{match.identifier}'
         data = _json(base + '?language=en-US', token)
+        if type(data.get("id")) is not int or data["id"] != match.identifier:
+            raise ValueError("The provider details do not match the selected result.")
         fields.update({'Source URL': f'https://www.themoviedb.org/{kind}/{match.identifier}', 'Genre': ', '.join(g['name'] for g in data.get('genres', [])), 'Overview': data.get('overview') or match.overview, 'Date': data.get('first_air_date' if tv else 'release_date') or match.date})
         image = _poster(data.get('poster_path')) or image
         if tv:
-            fields['Show'] = data.get('name') or match.title
+            fields['Show'] = match.title
             if episode_known:
                 info = _json(f'{base}/season/{int(season)}/episode/{int(episode)}?language=en-US', token)
+                _check_episode(info, ("season_number", "episode_number"), coordinates)
                 fields.update({'Title': info.get('name'), 'Season': season, 'Episode': episode, 'Date': info.get('air_date'), 'Overview': info.get('overview') or fields['Overview']})
         else:
             fields['Title'] = data.get('title') or match.title
             fields['Original title'] = data.get('original_title') or ''
+    else:
+        raise ValueError("Unknown metadata provider.")
     return {key: str(value)[:4000] for key, value in fields.items() if value}, artwork_png(image)

@@ -5,7 +5,7 @@ import tkinter as tk
 from tkinter import ttk, messagebox
 import webbrowser
 from app.application.jobs import BackgroundJob
-from app.domain.metadata import lookup_defaults
+from app.domain.metadata import episode_coordinates, lookup_defaults
 
 
 def open_lookup(parent, service, category, relative, fields, save, get_token, set_token):
@@ -72,6 +72,7 @@ def open_lookup(parent, service, category, relative, fields, save, get_token, se
     buttons.pack(fill='x', pady=5)
     items = []
     selected_details = None
+    revision = 0
     active = False
 
     def preview_message(message, artwork=None):
@@ -91,14 +92,15 @@ def open_lookup(parent, service, category, relative, fields, save, get_token, se
                 pass
 
     def reset_preview(*_):
-        nonlocal selected_details
+        nonlocal selected_details, revision
+        revision += 1
         selected_details = None
         apply_button.configure(state='disabled')
         preview_button.configure(state='normal' if results.selection() and not active else 'disabled')
         selection = results.selection()
         if selection:
             match = items[int(selection[0])]
-            preview_message(f'{match.title} ({match.date or "Unknown release date"})\n\n{match.overview or "No synopsis available."}\n\nChoose Preview match to fetch complete details and artwork.')
+            preview_message(f'Selected {"show" if category == "TV shows" else "movie"}: {match.title} ({match.date or "Unknown release date"})\n\n{match.overview or "No synopsis available."}\n\nChoose Preview match to fetch complete details and artwork.')
 
     def provider_changed(*_):
         if provider.get() == 'TMDB':
@@ -171,20 +173,28 @@ def open_lookup(parent, service, category, relative, fields, save, get_token, se
             return
         match = items[int(selection[0])]
         index = selection[0]
+        request_revision = revision
         se, ep, t = season_var.get().strip(), episode_var.get().strip(), token.get().strip()
-        if category == 'TV shows' and ((se or ep) and not (se.isdigit() and ep.isdigit())):
+        if category == 'TV shows' and ((se or ep) and episode_coordinates(se, ep) is None):
             status.set('Enter both numeric season and episode, or leave both blank for show-level metadata.')
             return
         selected_details = None
         status.set('Fetching details and poster…')
         def done(value):
             nonlocal selected_details
-            if results.selection() != (index,):
-                status.set('Selection changed. Preview the new selection.')
+            if revision != request_revision or results.selection() != (index,):
+                status.set('Selection or episode changed. Preview again to save.')
                 return
             tags, artwork = value
             selected_details = tags, artwork
-            description = '\n'.join(f'{name}: {value}' for name, value in tags.items() if name != 'Overview')
+            heading = "Selected show" if category == "TV shows" else "Selected movie"
+            description = f"{heading}: {match.title}\nProvider: {match.provider}"
+            if category == "TV shows" and se and ep:
+                description += f"\nRequested episode: S{int(se):02d}E{int(ep):02d}"
+            description += "\n\n" + "\n".join(
+                f'{("Episode title" if category == "TV shows" and se and ep and name == "Title" else name)}: {value}'
+                for name, value in tags.items() if name not in {"Show", "Overview", "Metadata source"}
+            )
             description += '\n\n' + tags.get('Overview', '')
             preview_message(description, artwork)
             status.set('Review these details. Save to catalog will update only these tags and optionally the artwork.')
@@ -220,6 +230,8 @@ def open_lookup(parent, service, category, relative, fields, save, get_token, se
     ttk.Label(credits, text='This product uses the TMDB API but is not endorsed or certified by TMDB.\nTVmaze data: CC BY-SA.', wraplength=580).pack(side='left')
     ttk.Button(credits, text='TMDB', command=lambda: webbrowser.open('https://www.themoviedb.org')).pack(side='right')
     ttk.Button(credits, text='TVmaze', command=lambda: webbrowser.open('https://www.tvmaze.com')).pack(side='right', padx=4)
+    for value in (season_var, episode_var, token):
+        value.trace_add('write', reset_preview)
     chooser.bind('<<ComboboxSelected>>', provider_changed)
     results.bind('<<TreeviewSelect>>', reset_preview)
     results.bind('<Double-1>', lambda _: fetch())

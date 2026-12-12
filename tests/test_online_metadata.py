@@ -21,7 +21,7 @@ class OnlineMetadataTests(unittest.TestCase):
 
     def test_tvmaze_search_and_episode_details(self):
         show = {'id': 1, 'name': 'Test Show', 'premiered': '2020-01-01', 'summary': '<p>Synopsis</p>', 'genres': ['Drama'], 'url': 'https://www.tvmaze.com/shows/1/test-show', 'image': {'medium': 'https://static.tvmaze.com/poster.jpg'}}
-        episode = {'name': 'Second episode', 'airdate': '2020-01-08', 'summary': '<p>Episode summary</p>'}
+        episode = {'season': 1, 'number': 2, 'name': 'Second episode', 'airdate': '2020-01-08', 'summary': '<p>Episode summary</p>'}
         with patch('app.infrastructure.online_metadata._json', side_effect=[[{'show': show}], episode]) as request, patch('app.infrastructure.online_metadata.artwork_png', return_value=b'poster'):
             matches = search('TVmaze', 'Test Show', 'TV shows')
             fields, image = details(matches[0], 'TV shows', '1', '2')
@@ -30,9 +30,29 @@ class OnlineMetadataTests(unittest.TestCase):
         self.assertEqual(fields['Overview'], 'Episode summary')
         self.assertEqual(image, b'poster')
 
+    def test_tmdb_episode_preview_keeps_selected_show_name_and_episode_separate(self):
+        match = Match("TMDB", 42, "Selected Show", "2020-06-01", "Show synopsis")
+        show = {"id": 42, "name": "Alternate title in details", "first_air_date": "2020-06-01"}
+        episode = {"name": "Night Shift", "season_number": 3, "episode_number": 2, "air_date": "2023-01-10"}
+        with patch("app.infrastructure.online_metadata._json", side_effect=[show, episode]) as request:
+            fields, _ = details(match, "TV shows", "3", "2", token="fixture")
+        self.assertEqual((fields["Show"], fields["Title"]), ("Selected Show", "Night Shift"))
+        self.assertIn("/tv/42/season/3/episode/2", request.call_args.args[0])
+
+    def test_episode_preview_refuses_provider_identity_or_episode_mismatch(self):
+        match = Match("TMDB", 42, "Selected Show", "", "")
+        with patch("app.infrastructure.online_metadata._json", return_value={"id": 13, "name": "Another show"}):
+            with self.assertRaisesRegex(ValueError, "selected result"):
+                details(match, "TV shows", token="fixture")
+        wrong_episode = {"name": "Wrong episode", "season": 3, "number": 9}
+        with patch("app.infrastructure.online_metadata._json", return_value=wrong_episode):
+            tvmaze_match = Match("TVmaze", 42, "Selected Show", "", "")
+            with self.assertRaisesRegex(ValueError, "requested season and episode"):
+                details(tvmaze_match, "TV shows", "3", "2")
+
     def test_tmdb_movie_lookup(self):
         response = {'results': [{'id': 42, 'title': 'Test Movie', 'release_date': '2024-01-02', 'overview': 'A movie', 'poster_path': '/poster.jpg'}]}
-        movie = {'title': 'Test Movie', 'original_title': 'Original title', 'release_date': '2024-01-02', 'genres': [{'name': 'Drama'}], 'overview': 'Synopsis'}
+        movie = {'id': 42, 'title': 'Test Movie', 'original_title': 'Original title', 'release_date': '2024-01-02', 'genres': [{'name': 'Drama'}], 'overview': 'Synopsis'}
         with patch('app.infrastructure.online_metadata._json', side_effect=[response, movie]) as request, patch('app.infrastructure.online_metadata.artwork_png', return_value=b'poster'):
             matches = search('TMDB', 'Test Movie', 'Movies & videos', '2024', 'secret-token')
             self.assertIn('year=2024', request.call_args.args[0])
