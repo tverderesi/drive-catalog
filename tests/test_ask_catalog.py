@@ -14,7 +14,7 @@ from app.domain.ask_catalog import CatalogQuestion, local_question, model_questi
 from app.infrastructure.ask_ai import profile, read_profile, save_profile, translate
 from app.infrastructure.connection_credentials import ConnectionCredentials
 from app.infrastructure.database import initialize, open_db
-from app.ui.ask_catalog import open_ask_catalog
+from app.ui.ask_catalog import open_ai_settings, open_ask_catalog
 
 
 def nodes(widget):
@@ -86,6 +86,41 @@ class AskCatalogTests(unittest.TestCase):
         self.assertEqual(payload["messages"][1], {"role": "user", "content": "Find Fixture?"})
         self.assertEqual(set(payload), {"messages", "model", "stream"})
         self.assertNotIn("fixture-secret", json.dumps(payload))
+
+    def test_vault_failure_then_explicit_session_key(self):
+        try:
+            root = tk.Tk()
+        except tk.TclError:
+            self.skipTest("Ask Catalog screen proof needs a display")
+        self.addCleanup(root.destroy)
+        creds = ConnectionCredentials(lambda: None)
+        with TemporaryDirectory() as tmp:
+            cfg = Path(tmp) / "ask.json"
+            dialog = open_ai_settings(root, cfg, creds)
+            selector, *fields = [w for w in nodes(dialog) if isinstance(w, ttk.Entry)]
+            fields[0].insert(0, "https://api.example.test/v1")
+            fields[1].insert(0, "fake-model")
+            fields[2].insert(0, "fixture-session-key")
+            buttons = {w["text"]: w for w in nodes(dialog) if isinstance(w, ttk.Button)}
+            buttons["Save connection"].invoke()
+            self.assertTrue(dialog.winfo_exists())
+            self.assertFalse(cfg.exists())
+            buttons["Use for this session"].invoke()
+            self.assertFalse(dialog.winfo_exists())
+            self.assertNotIn("fixture-session-key", cfg.read_text())
+            slot = read_profile(cfg).credential_slot
+            self.assertEqual(creds.read_effective(slot), ("fixture-session-key",))
+            from app.infrastructure.connection_credentials import CredentialStoreError
+            with self.assertRaises(CredentialStoreError):
+                ConnectionCredentials(lambda: None).read_effective(slot)
+            other = profile("https://elsewhere.example/v1", "fake-model").credential_slot
+            with self.assertRaises(CredentialStoreError):
+                creds.read_effective(other)
+            dialog = open_ai_settings(root, cfg, creds)
+            next(w for w in nodes(dialog) if isinstance(w, ttk.Button) and w["text"] == "Forget key").invoke()
+            with self.assertRaises(CredentialStoreError):
+                creds.read_effective(slot)
+            dialog.destroy()
 
     def test_native_window_search_click_result_and_approve_ai_without_catalog_disclosure(self):
         try:
