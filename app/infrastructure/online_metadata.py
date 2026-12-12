@@ -13,6 +13,7 @@ from urllib.parse import urlencode, urlparse
 from urllib.request import Request, build_opener, HTTPSHandler, HTTPRedirectHandler
 
 from app.domain.metadata import episode_coordinates
+from app.infrastructure.apple_movies import APPLE_MOVIES, movie_details, movie_reference, search_movies
 
 
 @dataclass(frozen=True)
@@ -40,7 +41,7 @@ class _SameHostRedirect(HTTPRedirectHandler):
 
 def _request(url, token='', limit=3_000_000):
     parsed = urlparse(url)
-    allowed = {'api.tvmaze.com', 'static.tvmaze.com', 'api.themoviedb.org', 'image.tmdb.org'}
+    allowed = {'api.tvmaze.com', 'static.tvmaze.com', 'api.themoviedb.org', 'image.tmdb.org', 'itunes.apple.com'}
     if parsed.scheme != 'https' or parsed.hostname not in allowed:
         raise ValueError('Unrecognized metadata provider URL.')
     headers = {'User-Agent': 'DriveCatalog/1.0', 'Accept': '*/*'}
@@ -63,7 +64,9 @@ def _request(url, token='', limit=3_000_000):
             return data
     except HTTPError as error:
         if error.code in (401, 403):
-            raise OSError('The metadata service rejected access. Check your TMDB read access token.') from error
+            if parsed.hostname == 'api.themoviedb.org':
+                raise OSError('The metadata service rejected access. Check your TMDB read access token.') from error
+            raise OSError('The metadata service rejected access. Try another provider.') from error
         if error.code == 429:
             raise OSError('Too many requests. Wait a moment and try again.') from error
         if error.code == 404:
@@ -87,13 +90,25 @@ def _tvmaze_image(item):
     return (item.get('image') or {}).get('medium') or ''
 
 
-def search(provider, query, category, year='', token=''):
+def search(provider, query, category, year='', token='', *, storefront='US'):
     query = query.strip()
     if not query:
         raise ValueError('Enter a movie or TV-show title.')
+    if provider == APPLE_MOVIES:
+        if category != "Movies & videos":
+            raise ValueError("Apple movie lookup does not search TV shows.")
+        reference = movie_reference(query, storefront)
+        if reference:
+            identifier, storefront = reference
+            results = [(identifier, movie_details(_json, identifier, storefront))]
+        else:
+            results = search_movies(_json, query, year, storefront)
+        return [Match(provider, identifier, fields["Title"], fields.get("Date", ""), "",
+                      fields={**fields, "Storefront": storefront})
+                for identifier, fields in results[:20]]
     if provider == 'TVmaze':
         if category != 'TV shows':
-            raise ValueError('TVmaze only supports TV shows. Use TMDB for movies.')
+            raise ValueError('TVmaze only supports TV shows. Choose Apple or TMDB for movies.')
         data = _json('https://api.tvmaze.com/search/shows?' + urlencode({'q': query}))
         results = []
         for row in data[:20]:
@@ -142,6 +157,10 @@ def _check_episode(payload, keys, expected):
 
 
 def details(match, category, season='', episode='', token=''):
+    if match.provider == APPLE_MOVIES:
+        if category != "Movies & videos":
+            raise ValueError("Apple movie lookup does not search TV shows.")
+        return movie_details(_json, match.identifier, match.fields.get("Storefront", "")), None
     tv = category == 'TV shows'
     season, episode = str(season).strip(), str(episode).strip()
     coordinates = episode_coordinates(season, episode) if tv else None

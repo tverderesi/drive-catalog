@@ -31,10 +31,11 @@ example paths on your own machine and leave tool confirmation enabled:
 ```
 
 Your [Gemini authentication][gemini-auth] is configured separately. Do not place
-the Gemini API key in this server entry; the catalog server uses no API key and
-does not make a network request. The Gemini client may send selected tool
+the Gemini API key in this server entry; catalog tools use no API key and
+make no network requests. A separate [iTunes ID tool](apple-movies.md#optional-mcp-lookup-by-id)
+is available only if you explicitly enable it. The Gemini client may send selected tool
 results to Google as chat context when you invoke a tool. The tools return
-catalog metadata only, never media contents.
+catalog metadata only by default, never media contents.
 
 The connector implements the [MCP 2025-11-25 lifecycle][lifecycle],
 [stdio transport][stdio], and [tools][tools]. It exposes:
