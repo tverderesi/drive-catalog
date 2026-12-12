@@ -30,6 +30,9 @@ class CatalogService:
     def update_metadata(self, label, relative, updates):
         return self.repository.update_metadata(label, relative, updates)
 
+    def update_metadata_batch(self, entries, updates):
+        return self.repository.update_metadata_batch(entries, updates)
+
     def trash_file(self, label, relative):
         return move_to_trash(self.database, label, relative)
 

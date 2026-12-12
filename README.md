@@ -4,7 +4,7 @@ Drive Catalog indexes external drives so you can find files, browse media metada
 
 ## Screenshots
 
-**Inventory** shows which drive each file is on and lets you filter by file type.
+**Inventory** opens in Covers. Switch to List for the table shown below.
 
 ![Inventory showing nine sample files across the Archive and Portable drives](docs/screenshots/inventory.jpg)
 
@@ -20,8 +20,11 @@ Use **Install media tools** to set up optional FFmpeg and Pillow support. The sc
 
 ## Media library interface
 
-- Browse media categories in the left sidebar, with context-specific columns (TV show, season, episode, title, duration, and more), sortable headers, and a file inspector with saved artwork.
-- Edit catalog metadata and category from the file inspector. Corrections persist across rescans and organizer moves; original media tags are not overwritten.
+- Browse the sortable cover grid with continuous scrolling, or switch Inventory to List for the detailed table. TV episodes are grouped into one card per show; selecting a show leaves the grid in place and opens a season filter and episode list at right. Duplicate copies stay available. Use arrows and Enter in the grid, Escape to return from a show, and right-click or Shift+F10 for file actions. Resize covers with Command+/Command− (Ctrl on Windows and Linux) or Cover Size in the library menu. On macOS the View menu also provides these commands and sidebar/inspector toggles. Covers use cached artwork and work with drives unplugged. Rescan with Pillow available to cache thumbnails for cataloged pictures. Missing artwork gets a stable geometric poster generated locally. Real cached artwork always takes precedence. Movie covers show the title, known release year and director, plus the cataloged drive. Library Preferences controls the default view, sort order, and geometric covers.
+- Use the library and device filters in the left sidebar, with context-specific columns (TV show, season, episode, title, duration, and more), sortable headers, and a file inspector with saved artwork.
+- Open **File Info** for editable catalog metadata and a separate read-only technical table. FFprobe values and filename hints are labeled separately.
+- Select several rows or episodes using Shift or Ctrl / Command to edit shared metadata. Only checked fields change, in a single catalog transaction; original media tags are not overwritten.
+- Select **Copy to folder** to copy files without moving or replacing them. **Rename file** previews a single physical rename, preserves the extension, and refuses unsafe or already-used names.
 - Move a selected file to the operating system Trash / Recycle Bin after confirming its full path. Unavailable recycling or changed/offline files produce an error rather than a permanent deletion attempt.
 - Physical organization previews loose files and single-category folders. Folders with multiple files move together; a folder containing exactly one file is flattened, and the source folder is removed only if empty. Existing targets and mixed/music folders are skipped. Successful moves remove the original path.
 
@@ -50,16 +53,32 @@ The native package is generated under `dist/`. The build runs a startup smoke te
 
 ### Publish a new version
 
-After merging the desired changes to `main`, push a new version tag from that history. Use `vMAJOR.MINOR.PATCH` for a stable release or a suffix such as `-preview.1` for a prerelease. For example:
+Green pushes to `main` can publish previews automatically. Use Conventional Commit
+titles for squash merges: `fix:` bumps the patch, `feat:` bumps the minor, and
+`!:` or a `BREAKING CHANGE:` footer bumps the major. The semantic-release
+commit analyzer decides the highest bump since the latest reachable version
+tag. A docs or maintenance-only push still builds artifacts, but does not
+publish. Automatic versions use `vMAJOR.MINOR.PATCH-preview.1`; the build
+products are not signed or notarized, and no automated release is marked latest.
+
+To cut a manual build and release, push a new version tag from `main` history.
+Use a preview suffix to make the unsigned status clear. For example:
 
 ```sh
 git switch main
 git pull --ff-only
-git tag v0.1.1
-git push origin v0.1.1
+git tag v0.1.1-preview.1
+git push origin v0.1.1-preview.1
 ```
 
-GitHub Actions runs the same native tests and smoke builds as a pull request. It publishes the three direct downloads and `SHA256SUMS.txt` only after all builds succeed and the full asset set is verified. Prereleases are not marked latest. The release job refuses existing releases or drafts instead of overwriting them. If publishing fails after draft creation, inspect the draft and complete it manually only after verifying its assets, or use a new tag. Builds from branches and pull requests never publish. A maintainer can restrict creation of `v*` tags to authorized release managers in the repository’s rulesets.
+GitHub Actions runs the same native tests and smoke builds as a pull request. It publishes the three direct downloads and `SHA256SUMS.txt` only after all builds succeed and the full asset set is verified. All releases from this workflow are previews, even when an operator supplies
+a tag without the suffix. The release job refuses existing releases or drafts
+instead of overwriting them. If a run fails after reserving a tag, inspect the
+run's verified artifacts and any existing draft before publishing manually.
+If another release tag changes while a preview is being prepared, rerun all
+jobs to replan without moving tags. Pull requests, non-main branches and manual build-only
+dispatches never publish. Tag restrictions still apply; automatic releasing
+uses only GitHub Actions' built-in token and does not bypass a ruleset.
 
 ## Architecture
 

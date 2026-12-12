@@ -3,7 +3,9 @@ import re
 from pathlib import PurePosixPath
 
 EDITABLE_TAGS = ('Category', 'Title', 'Artist', 'Album', 'Album artist', 'Genre', 'Date', 'Track', 'Disc',
-                 'Show', 'Season', 'Episode', 'Notes')
+                 'Show', 'Season', 'Episode', 'Director', 'Notes')
+BULK_TAGS = ("Genre", "Date", "Notes", "Show")
+
 CATEGORY_COLUMNS = {
     'Movies & videos': [('Title', 220), ('Date', 90), ('Duration', 95), ('Video codec', 110)],
     'TV shows': [('Show', 210), ('Season', 70), ('Episode', 75), ('Title', 180), ('Duration', 95)],
