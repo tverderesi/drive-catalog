@@ -44,3 +44,19 @@ class CatalogService:
 
     def save_online_metadata(self, label, relative, fields, artwork=None):
         return self.repository.update_metadata(label, relative, fields, artwork=artwork, online=True)
+
+    def preview_show_episode_metadata(self, key, match):
+        from app.domain.show_episode_metadata import plan_updates
+        from app.infrastructure.show_episode_catalog import show_catalog_members
+        from app.infrastructure.show_episode_provider import fetch_tvmaze_episodes
+
+        episodes = fetch_tvmaze_episodes(match)
+        members = show_catalog_members(self.database, key)
+        if not members:
+            raise ValueError("This show is no longer in the catalog.")
+        return plan_updates(key, match.title, members, episodes)
+
+    def save_show_episode_metadata(self, plan):
+        from app.infrastructure.show_episode_catalog import save_show_episode_plan
+
+        return save_show_episode_plan(self.database, plan)
