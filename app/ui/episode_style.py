@@ -25,14 +25,14 @@ class EpisodeArtwork:
         except TypeError:  # Older system Pillow; packaged builds use the scalable font.
             self.font = ImageFont.load_default()
         style = ttk.Style(parent)
-        self.configure_rows(style, "Episode", PANEL)
+        self.configure_rows(style, "Episode", PANEL, focus_border=False)
         self.configure_rows(style, "Library", "#ffffff")
         style.layout("Compact.Episode.Treeview.Item",
                      [("Treeitem.padding", {"sticky": "nsew",
                        "children": [("Treeitem.image", {"side": "left", "sticky": ""})]})])
         self.available = True
 
-    def configure_rows(self, style, name, background):
+    def configure_rows(self, style, name, background, focus_border=True):
         root = self.parent._root()
         if not hasattr(root, "_catalog_row_art"):
             root._catalog_row_art = {}
@@ -40,8 +40,8 @@ class EpisodeArtwork:
             root._catalog_row_art[name] = {
                 "normal": self.row(background),
                 "selected": self.row(background, "#e4effe"),
-                "focus": self.row(background, background, "#5f8ede"),
-                "selected_focus": self.row(background, "#e4effe", "#5f8ede"),
+                "focus": self.row(background, background, "#5f8ede" if focus_border else None),
+                "selected_focus": self.row(background, "#e4effe", "#5f8ede" if focus_border else None),
             }
         variants = root._catalog_row_art[name]
         element = f"{name}.roundedRow"

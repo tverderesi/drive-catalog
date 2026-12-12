@@ -198,25 +198,40 @@ class Catalog:
         body.add(inspector_host, weight=0)
         self.inspector_host = inspector_host
         self.file_inspector = ttk.Frame(inspector_host, padding=(12, 10), style="Inspector.TFrame")
-        self.show_inspector = ShowInspector(inspector_host, self.icons["tv"], self.show_selected,
-                                           self.popup_file_menu, self.edit_batch, lambda: self.grid_view.back())
         inspector = self.file_inspector
         inspector.pack(fill="both", expand=True)
-        ttk.Label(inspector, text="SELECTED FILE", style="Inspector.Caption.TLabel").pack(anchor='w', pady=(0, 8))
-        self.trash_button = ttk.Button(inspector, text='Move to Trash', command=self.trash_selected, state='disabled')
+        self.inspector_caption = tk.StringVar(value="SELECTED FILE")
+        ttk.Label(inspector, textvariable=self.inspector_caption, style="Inspector.Caption.TLabel").pack(anchor='w', pady=(0, 8))
+        self.trash_button = ttk.Button(inspector, text='Move to Trash', command=self.trash_selected, state='disabled', style='Inspector.Tool.TButton')
         self.trash_button.pack(side="bottom", fill='x', pady=3)
-        self.lookup_button = ttk.Button(inspector, text='Look up online', command=self.lookup_selected, state='disabled')
+        self.lookup_button = ttk.Button(inspector, text='Look up online', command=self.lookup_selected, state='disabled', style='Inspector.Tool.TButton')
         self.lookup_button.pack(side="bottom", fill='x', pady=3)
-        self.edit_button = ttk.Button(inspector, text='File Info', command=self.edit_selection, state='disabled')
+        self.edit_button = ttk.Button(inspector, text='File Info', command=self.edit_selection, state='disabled', style='Inspector.Tool.TButton')
         self.edit_button.pack(side="bottom", fill='x', pady=3)
-        self.copy_button = ttk.Button(inspector, text='Copy to folder', command=self.copy_selection, state='disabled')
+        self.copy_button = ttk.Button(inspector, text='Copy to folder', command=self.copy_selection, state='disabled', style='Inspector.Tool.TButton')
         self.copy_button.pack(side="bottom", fill='x', pady=3)
         self.inspector_art = ttk.Label(inspector, style="Inspector.TLabel")
         self.inspector_art.pack(anchor='center', pady=(4, 12))
         self.inspector_title = tk.StringVar(value='Select a file')
         ttk.Label(inspector, textvariable=self.inspector_title, wraplength=240, style="Inspector.Title.TLabel").pack(anchor='w')
         self.inspector_text = tk.StringVar(value='Artwork and metadata appear here.')
-        ttk.Label(inspector, textvariable=self.inspector_text, wraplength=240, justify="left", style="Inspector.TLabel").pack(anchor='w', pady=10)
+        detail_body = ttk.Frame(inspector, style="Inspector.TFrame")
+        detail_body.pack(fill="both", expand=True, pady=(8, 4))
+        self.inspector_description = tk.Text(detail_body, height=8, width=1, wrap="word",
+                                             background="#f8fafd", foreground="#182331",
+                                             borderwidth=0, highlightthickness=0, padx=0, pady=3,
+                                             font="TkDefaultFont", state="disabled")
+        scrollbar = ttk.Scrollbar(detail_body, command=self.inspector_description.yview)
+        self.inspector_description.pack(side="left", fill="both", expand=True)
+        def description_scroll(first, last):
+            if float(first) <= 0 and float(last) >= 1:
+                scrollbar.pack_forget()
+            elif not scrollbar.winfo_manager():
+                scrollbar.pack(side="right", fill="y", before=self.inspector_description)
+            scrollbar.set(first, last)
+        self.inspector_description.configure(yscrollcommand=description_scroll)
+        self.inspector_text.trace_add("write", self.render_inspector_text)
+        self.render_inspector_text()
         self.inventory_view = tk.StringVar(value=self.preferences.view)
         self.catalog = self.table("Inventory", [
             ("Drive", 120), ("Path on drive", 530), ("File type", 125),
@@ -252,7 +267,11 @@ class Catalog:
         if title == "Inventory":
             self.grid_view = CoverGrid(frame, self.view_controls, self.repository.cover_artwork,
                                        self.update_inspector, self.show_selected, self.popup_file_menu,
-                                       self.show_inspector.focus_episodes, self.show_details, self.edit_show)
+                                       lambda: self.show_inspector.focus_episodes(), self.show_details, self.edit_show)
+            self.show_inspector = ShowInspector(self.grid_view.cards, self.icons["tv"], self.show_selected,
+                                                self.popup_file_menu, self.edit_batch, self.grid_view.back,
+                                                self.episode_selection_changed, self.fetch_show_metadata)
+            self.grid_view.episode_panel = self.show_inspector
             self.grid_view.sort_by.set(self.preferences.sort)
             self.grid_view.generated_covers = self.preferences.generated_covers
             self.grid_view.sort_control.pack(side="right", padx=(6, 7))
@@ -476,18 +495,41 @@ class Catalog:
         entries = self.selected_entries()
         return entries[0] if len(entries) == 1 else None
 
+    def active_show(self):
+        if self.current_table() is self.catalog and self.inventory_view.get() == "Covers":
+            return self.grid_view.current_show
+        return None
+
     def update_inspector(self):
-        show = self.grid_view.current_show if self.current_table() is self.catalog and self.inventory_view.get() == "Covers" else None
+        show = self.active_show()
         if show:
-            self.file_inspector.pack_forget()
             extra = self.show_details.get(show.key) if show.key in self.grid_view.collection_details else None
             self.show_inspector.set_show(show, self.busy, extra)
-            self.show_inspector.pack(fill="both", expand=True)
-            return
-        self.show_inspector.pack_forget()
-        self.file_inspector.pack(fill="both", expand=True)
+        self.render_selected_file()
+
+    def render_inspector_text(self, *_):
+        box = self.inspector_description
+        box.configure(state="normal")
+        box.delete("1.0", "end")
+        box.insert("1.0", self.inspector_text.get())
+        box.configure(state="disabled")
+
+    def episode_selection_changed(self):
+        self.render_selected_file()
+        table = self.show_inspector.table
+        selected = table.selection()
+        if len(selected) == 1 and table.winfo_ismapped():
+            row = table.bbox(selected[0])
+            if row:
+                y = (self.show_inspector.winfo_y() + table.winfo_rooty()
+                     - self.show_inspector.winfo_rooty() + row[1])
+                self.grid_view.reveal_range(y, y + row[3])
+
+    def render_selected_file(self):
+        show = self.active_show()
         entries = self.selected_entries()
         entry = entries[0] if len(entries) == 1 else None
+        self.inspector_caption.set("SELECTED EPISODE" if show and entry else "SELECTED FILE")
         self.inspector_art.configure(image='')
         self.inspector_art.image = None
         self.edit_button.configure(text="File Info" if len(entries) < 2 else f"Edit metadata for {len(entries)} files",
@@ -500,19 +542,33 @@ class Catalog:
             self.inspector_text.set("Edit shared fields or copy the selected files. Original metadata is not changed.")
             return
         if not entry:
-            self.inspector_title.set('Select a file')
-            self.inspector_text.set('Artwork and metadata appear here.')
+            self.inspector_title.set('Select an episode' if show else 'Select a file')
+            self.inspector_text.set('Episode details appear here.' if show else 'Artwork and metadata appear here.')
             return
         label, relative, category, resolution, size = entry
         _, details = self.repository.file_details(label, relative)
         fields = json.loads(details['fields']) if details else {}
         values = visible_metadata(relative, fields, category)
-        self.inspector_title.set(values.get('Title') or Path(relative).name)
-        lines = [category, f'Drive: {label}', f'Size: {size}']
-        for tag in ('Show', 'Season', 'Episode', 'Genre', 'Date', 'Duration', 'Dimensions', 'Metadata source'):
-            if values.get(tag):
-                lines.append(f'{tag}: {values[tag]}')
-        self.inspector_text.set('\n'.join(lines) + '\n\n' + relative)
+        if show:
+            selected_cover = next((cover for _, cover in self.show_inspector.visible_covers.values()
+                                   if cover.drive == label and cover.path == relative), None)
+            self.inspector_title.set(selected_cover.title if selected_cover else (values.get("Title") or relative))
+            lines = [f"Show: {show.title}"]
+            for tag in ("Season", "Episode", "Duration", "Date", "Genre", "Dimensions", "Metadata source"):
+                value = values.get(tag)
+                if value or tag in {"Season", "Episode", "Duration"}:
+                    lines.append(f"{tag}: {value or 'Not available'}")
+            if overview := values.get("Overview"):
+                lines.extend(("", str(overview)))
+            lines.extend(("", f"Drive: {label}", f"Size: {size}", relative))
+        else:
+            self.inspector_title.set(values.get("Title") or Path(relative).name)
+            lines = [category, f"Drive: {label}", f"Size: {size}"]
+            for tag in ("Show", "Season", "Episode", "Genre", "Date", "Duration", "Dimensions", "Metadata source"):
+                if values.get(tag):
+                    lines.append(f"{tag}: {values[tag]}")
+            lines.extend(("", relative))
+        self.inspector_text.set("\n".join(lines))
         if details and details['artwork']:
             try:
                 image = tk.PhotoImage(master=self.window, data=details['artwork'], format='png')
@@ -521,6 +577,12 @@ class Catalog:
                 self.inspector_art.configure(image=self.inspector_art.image)
             except tk.TclError:
                 pass
+
+    def fetch_show_metadata(self):
+        show = self.active_show()
+        if show and not (self.busy or self.copying or self.organizing):
+            from app.ui.show_episode_lookup import open_show_episode_lookup
+            open_show_episode_lookup(self.window, self.service, show, self.refresh)
 
     def edit_show(self, group):
         if self.busy:

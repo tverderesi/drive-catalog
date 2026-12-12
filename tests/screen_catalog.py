@@ -12,6 +12,7 @@ from pathlib import Path
 import shutil
 import subprocess
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 import tkinter as tk
 
 from PIL import Image, ImageChops, ImageDraw, ImageGrab
@@ -79,7 +80,8 @@ def seed(database, reference):
                 title = ("Pilot", "Night Shift", "Off the Air")[item] if item < 3 else f"Episode {episode}"
                 db.execute("INSERT INTO files VALUES (?,?,?,?,?,?)", (drive, path, 12, path, 1080, "1080P"))
                 db.execute("INSERT INTO file_details VALUES (?,?,?,?)",
-                           (drive, path, json.dumps({"Title": title}), artwork if item == 0 else None))
+                           (drive, path, json.dumps({"Title": title, "Duration": "0:45:01",
+                                                               "Overview": f"Fixture description: {title}."}), artwork if item == 0 else None))
 
 
 def screenshot(window, path):
@@ -144,6 +146,17 @@ def exercise(root, app, out):
     require(grid.columns == 4, f"Expected four poster columns, got {grid.columns}.")
     grid.buttons[expected[0]].invoke()
     inspector = app.show_inspector
+    root.update()
+    require(inspector.master is grid.cards and int(inspector.grid_info()["row"]) == 1,
+            "Episodes did not expand directly below the selected cover row.")
+    require(int(grid.tiles[expected[4]][0].grid_info()["row"]) == 2,
+            "Expanding episodes did not move the next poster row below the panel.")
+    require(inspector.table.item(inspector.table.get_children()[0], "text") == "S01E01",
+            "All-seasons label did not format the season and episode correctly.")
+    with patch("app.ui.show_episode_lookup.open_show_episode_lookup") as fetch_dialog:
+        inspector.fetch.invoke()
+        require(fetch_dialog.call_count == 1 and fetch_dialog.call_args.args[2].key == "analog city",
+                "Fetch metadata did not use the selected show.")
     choose_season(root, inspector, "Season 1")
     rows = inspector.table.get_children()
     require(len(rows) == 3, "Season one should have three items.")
@@ -151,9 +164,14 @@ def exercise(root, app, out):
     root.update()
     require(inspector.winfo_ismapped() and grid.winfo_ismapped(), "Episode pane did not preserve the poster grid.")
     require(app.selected_entry()[0] == "Portable", "Wrong episode selected.")
+    require(app.inspector_title.get() == "Night Shift", "The right pane does not show the selected episode.")
+    info = app.inspector_description.get("1.0", "end")
+    require(all(value in info for value in ("Show: Analog City", "Season: 1", "Episode: 2",
+                "Duration: 0:45:01", "Fixture description: Night Shift.")),
+            f"Selected episode details are missing: {info!r}")
     require(inspector.group.episode_count == 12, "Wrong selected show episode count.")
     require(len(inspector.group.drives) == 2, "Wrong selected show drive count.")
-    first_screen = out / "01-approved-state.png"
+    first_screen = out / "01-inline-episode-details.png"
     screenshot(root, first_screen)
     require(inspector.table.item(rows[1], "text") == "E02", "Episode badge lost its label.")
     require(bool(inspector.table.item(rows[1], "image")), "Compact episode row lacks its badge image.")
@@ -184,8 +202,10 @@ def exercise(root, app, out):
         kx += inspector.table.winfo_rootx() - root.winfo_rootx()
         ky += inspector.table.winfo_rooty() - root.winfo_rooty()
         outline = pixels.convert("RGB").crop((kx, ky, kx + kw, ky + kh))
-        require(any(c == (95, 142, 222) for _, c in outline.getcolors(outline.width * outline.height)),
-                "Focused episode lacked a distinct keyboard outline.")
+        colors = {c for _, c in outline.getcolors(outline.width * outline.height)}
+        require((95, 142, 222) not in colors and (228, 239, 254) in colors,
+                "Keyboard selection showed a focus border or lost the blue highlight.")
+    require(app.inspector_title.get() == "Off the Air", "Keyboard selection did not update the details.")
     inspector.table.selection_add(rows[1])
     root.update()
     require(len(inspector.selection()) == 2 and not inspector.bulk.instate(["disabled"]),
@@ -205,16 +225,23 @@ def exercise(root, app, out):
     require(len(inspector.table.get_children()) == 9, "Season two should have nine items.")
     screenshot(root, out / "02-season-two.png")
 
-    # Widening the same inspector must restore separate technical and episode columns.
+    # Resizing the inline panel retains badges while toggling the technical column.
     old_sash = app.body.sashpos(1)
-    app.body.sashpos(1, 610)
-    root.update()
     require(inspector.wide_specs and "technical" in inspector.table["displaycolumns"],
-            "Wider inspector did not restore the technical details column.")
+            "Inline episode list did not show its technical details column.")
+    app.body.sashpos(1, 560)
+    root.update()
+    require(not inspector.wide_specs and bool(inspector.table.item(inspector.table.get_children()[0], "image")),
+            "Narrowing the inline panel did not retain its badges.")
     app.body.sashpos(1, old_sash)
     root.update()
-    require(not inspector.wide_specs and tuple(map(str, inspector.table.tk.splitlist(inspector.table["show"]))) == ("tree",),
-            "Returning to the compact inspector did not restore episode badges.")
+
+    grid.buttons[expected[0]].invoke()
+    root.update()
+    require(grid.current_show is None and not inspector.winfo_ismapped(),
+            "Clicking the open show did not collapse its episodes.")
+    grid.buttons[expected[0]].invoke()
+    root.update()
 
     grid.descending.set(True)
     grid.reorder()
@@ -226,7 +253,8 @@ def exercise(root, app, out):
     app.drives.selection_set(app.drives.get_children()[2])
     root.update()
     require(app.drive.get() == "Portable", "Drive selection did not apply.")
-    grid.buttons[expected[0]].invoke()
+    if grid.current_show is None:
+        grid.buttons[expected[0]].invoke()
     choose_season(root, inspector, "Season 1")
     require(len(inspector.table.get_children()) == 1, "Drive-filtered season should have one item.")
     screenshot(root, out / "04-portable-only.png")
@@ -285,7 +313,7 @@ def main():
                 window.destroy()
     print("Seven native UI fixture states passed.")
     if ref is not None:
-        with Image.open(args.output / "01-approved-state.png") as image:
+        with Image.open(args.output / "01-inline-episode-details.png") as image:
             result = pixel_comparison(ref, image, args.output)
         print(json.dumps(result, indent=2))
         if args.require_pixel_match and not result["exact_match"]:

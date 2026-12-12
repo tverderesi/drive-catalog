@@ -3,6 +3,7 @@ import tkinter as tk
 from tkinter import ttk
 from app.domain.cover_library import episode_order
 from app.ui.episode_style import EpisodeArtwork
+from app.ui.library_style import PANEL, round_frame
 
 ALL = "All seasons"
 
@@ -13,8 +14,15 @@ def season_label(cover):
 
 
 class ShowInspector(ttk.Frame):
-    def __init__(self, parent, icon, on_open, on_menu, on_bulk, on_back):
-        super().__init__(parent, style="Inspector.TFrame", padding=(15, 22, 20, 21))
+    def __init__(self, parent, icon, on_open, on_menu, on_bulk, on_back, on_select, on_fetch=None):
+        style = ttk.Style(parent)
+        round_frame(style, "InlineEpisodes", PANEL, None)
+        super().__init__(parent, style="InlineEpisodes.TFrame", padding=(14, 12))
+        self.on_select = on_select
+        self.on_fetch = on_fetch
+        style.layout("Episode.Treeview", [("Treeview.padding", {"sticky": "nsew",
+                     "children": [("Treeview.treearea", {"sticky": "nsew"})]})])
+        style.map("Episode.Treeview", bordercolor=[("focus", PANEL)], focuscolor=[("focus", PANEL)])
         self.group = None
         self.details = None
         self.visible_rows = {}
@@ -26,32 +34,35 @@ class ShowInspector(ttk.Frame):
         self.on_menu = on_menu
         self.on_bulk = on_bulk
         self.on_back = on_back
-        ttk.Label(self, text="SHOW DETAILS", style="Inspector.Caption.TLabel").pack(anchor="w", padx=(5, 0), pady=(0, 13))
-        hero = ttk.Frame(self, style="Show.TFrame", padding=(15, 16, 14, 25))
+        hero = ttk.Frame(self, style="Inspector.TFrame")
         hero.pack(fill="x")
-        self.title = ttk.Label(hero, style="Show.Title.TLabel", image=icon, compound="left", wraplength=240)
-        self.title.pack(anchor="w")
-        self.subtitle = ttk.Label(hero, style="Show.Hint.TLabel")
-        self.subtitle.pack(anchor="w", pady=(1, 0), padx=(37, 0))
-        self.artwork_hint = ttk.Label(hero, style="Show.Hint.TLabel")
-        self.artwork_hint.pack(anchor="w", pady=(5, 0), padx=(37, 0))
+        self.title = ttk.Label(hero, style="Inspector.Title.TLabel", image=icon, compound="left")
+        self.title.pack(side="left")
+        ttk.Button(hero, text="Close episodes", style="Inspector.Tool.TButton", command=self.on_back).pack(side="right")
+        self.subtitle = ttk.Label(self, style="Inspector.Hint.TLabel")
+        self.subtitle.pack(anchor="w", pady=(4, 0), padx=(24, 0))
 
         controls = ttk.Frame(self, style="Inspector.TFrame")
-        controls.pack(fill="x", padx=(5, 8), pady=(13, 10))
+        controls.pack(fill="x", pady=(9, 7))
         ttk.Label(controls, text="Episodes", style="Inspector.Title.TLabel").pack(side="left")
         self.season = tk.StringVar(value=ALL)
         self.season_filter = ttk.Combobox(controls, textvariable=self.season, state="readonly", width=9, style="Inspector.Season.TCombobox")
         self.season_filter.pack(side="right")
+        self.fetch = None
+        if self.on_fetch is not None:
+            self.fetch = ttk.Button(controls, text="Fetch metadata", command=self.on_fetch,
+                                    style="Inspector.Tool.TButton")
+            self.fetch.pack(side="right", padx=(0, 6))
         self.season_filter.bind("<<ComboboxSelected>>", lambda _: self.show_season())
         self.season_filter.bind("<Escape>", lambda _: self.on_back())
 
         footer = ttk.Frame(self, style="Inspector.TFrame")
         footer.pack(fill="x", side="bottom", pady=(6, 0))
         self.bulk = ttk.Button(footer, text="Edit selected metadata", command=self.on_bulk, state="disabled", style="Inspector.Tool.TButton")
-        self.bulk.pack(side="left", fill="x", expand=True)
+        self.bulk.pack(side="left")
         self.actions = ttk.Button(footer, text="Actions", width=7, command=self.open_actions, state="disabled", style="Inspector.Tool.TButton")
         self.actions.pack(side="right", padx=(5, 0))
-        self.hint = ttk.Label(self, text="Right-click an episode for details, metadata lookup, or file actions.",
+        self.hint = ttk.Label(self, text="Select an episode for details. Right-click for file actions.",
                               style="Inspector.Hint.TLabel", wraplength=240)
         self.hint.pack_forget()
 
@@ -65,7 +76,8 @@ class ShowInspector(ttk.Frame):
             self.table.heading(name, text=title, anchor="w" if name in {"title", "technical"} else "center")
             self.table.column(name, width=width, minwidth=18, stretch=name == "title",
                               anchor="w" if name == "title" else "center")
-        self.table.column("#0", width=54, minwidth=54, stretch=False)
+        self.table.heading("#0", text="No.")
+        self.table.column("#0", width=72, minwidth=52, stretch=False)
         self.configure_episode_columns()
         bar = ttk.Scrollbar(rows, command=self.table.yview)
         self.table.pack(fill="both", expand=True)
@@ -79,7 +91,7 @@ class ShowInspector(ttk.Frame):
         self.table.configure(yscrollcommand=scroll_position)
         tk.Frame(self, height=1, background="#e9edf5", takefocus=False).pack(fill="x", pady=(10, 0))
         self.hint.pack(anchor="w", padx=(5, 0), pady=(13, 0))
-        self.table.bind("<<TreeviewSelect>>", lambda _: self.update_selection())
+        self.table.bind("<<TreeviewSelect>>", self.selection_changed)
         self.table.bind("<Escape>", lambda _: self.on_back())
         self.table.bind("<Return>", self.open_current)
         self.table.bind("<Double-1>", self.open_at)
@@ -106,10 +118,7 @@ class ShowInspector(ttk.Frame):
         summary = f"{count} {'episode' if count == 1 else 'episodes'} / {drives} {'drive' if drives == 1 else 'drives'}"
         if details:
             summary += "".join(f"  /  {part}" for part in (details.year, details.genre) if part)
-        self.subtitle.configure(text=summary, wraplength=220)
-        self.artwork_hint.configure(text="Manual show cover" if details and details.artwork else
-                                    "Artwork cached offline" if group.artwork else "No cached artwork",
-                                    wraplength=220)
+        self.subtitle.configure(text=summary)
         seasons = tuple(dict.fromkeys(season_label(cover) for cover in group.episodes))
         self.season_filter.configure(values=(ALL, *seasons))
         if group.key != old_key or self.season.get() not in (ALL, *seasons):
@@ -129,7 +138,7 @@ class ShowInspector(ttk.Frame):
             season_key, episode_key, *_ = episode_order(cover)
             number = f"E{episode_key[1]:02d}" if episode_key[0] == 0 else "-"
             if season == ALL and season_key[0] == 0 and episode_key[0] == 0:
-                number = f"S{season_key[1]}E{number}"
+                number = f"S{season_key[1]:02d}{number}"
             artwork = self.episode_art.badge(number)
             item = self.table.insert("", "end", text=number,
                                      values=self.episode_values(number, cover),
@@ -140,6 +149,7 @@ class ShowInspector(ttk.Frame):
             self.visible_covers[item] = (number, cover)
         self.table.configure(height=max(1, min(len(self.visible_rows), 3)))
         self.update_selection()
+        self.on_select()
 
     def episode_values(self, number, cover):
         stream = " / ".join(tag.label for tag in cover.technical if tag.source == "File stream")
@@ -160,18 +170,24 @@ class ShowInspector(ttk.Frame):
             self.table.item(item, values=self.episode_values(number, cover))
 
     def configure_episode_columns(self):
-        compact_badges = self.episode_art.available and not self.wide_specs
-        columns = ("episode", "title", "technical", "action") if self.wide_specs else (
-            ("title", "action") if compact_badges else ("episode", "title", "action")
-        )
-        self.table.configure(show="headings" if self.wide_specs else ("tree" if compact_badges else ""),
+        compact_badges = self.episode_art.available
+        columns = tuple(([] if compact_badges else ["episode"]) + ["title"]
+                        + (["technical"] if self.wide_specs else []) + ["action"])
+        self.table.configure(show=("tree headings" if self.wide_specs else "tree") if compact_badges
+                             else ("headings" if self.wide_specs else ""),
                              displaycolumns=columns,
                              style="Compact.Episode.Treeview" if compact_badges else "Episode.Treeview")
 
     def selection(self):
         return [self.visible_rows[item] for item in self.table.selection() if item in self.visible_rows]
 
+    def selection_changed(self, _):
+        self.update_selection()
+        self.on_select()
+
     def update_selection(self):
+        if self.fetch is not None:
+            self.fetch.configure(state="disabled" if self.busy else "normal")
         amount = len(self.selection())
         self.actions.configure(state="normal" if amount else "disabled")
         self.bulk.configure(text=f"Edit metadata for {amount} files" if amount > 1 else "Edit selected metadata",

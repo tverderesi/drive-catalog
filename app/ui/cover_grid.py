@@ -81,6 +81,7 @@ class CoverGrid(ttk.Frame):
         self.loaded_count = 0
         self.scroll_job = None
         self.selected_item = None
+        self.episode_panel = None
         self.buttons = {}
         self.images = {}
         self.indices = {}
@@ -200,7 +201,7 @@ class CoverGrid(ttk.Frame):
         level = max(0, min(level, len(ZOOM_LEVELS) - 1))
         if level == self.zoom_level:
             return "break"
-        row = max(0, self.cards.grid_location(10, int(self.canvas.canvasy(0)))[1])
+        row = self.cover_row_at(self.canvas.canvasy(0))
         anchor = min(max(self.loaded_count - 1, 0), row * self.columns)
         self.zoom_level = level
         scale = ZOOM_LEVELS[level]
@@ -258,7 +259,10 @@ class CoverGrid(ttk.Frame):
         previous = self.selected_item if self.current_show else None
         self.selected_item = None
         for widget in self.cards.winfo_children():
-            widget.destroy()
+            if widget is not self.episode_panel:
+                widget.destroy()
+        if self.episode_panel is not None:
+            self.episode_panel.grid_remove()
         self.buttons.clear()
         self.tiles.clear()
         self.images.clear()
@@ -274,7 +278,7 @@ class CoverGrid(ttk.Frame):
             self.empty_label = ttk.Label(self.cards, text="Try another search or category.",
                                          style="PosterFooter.TLabel")
             self.empty_label.grid(padx=10, pady=14, sticky="w")
-        self.select(previous)
+        self.select(previous if previous in self.tiles else None)
         self.queue_scroll_work()
 
     @staticmethod
@@ -302,7 +306,15 @@ class CoverGrid(ttk.Frame):
         self.refresh_visible_art(top, bottom)
 
     def open_group(self, group, focus=False):
-        self.select(("show", group.key))
+        key = ("show", group.key)
+        if not focus and key == self.selected_item:
+            return self.back()
+        self.select(key)
+        self.update_idletasks()
+        panel = self.episode_panel
+        if panel is not None and panel.winfo_ismapped():
+            # Bring the header and first episode into view without jumping to a new page.
+            self.reveal_range(panel.winfo_y(), panel.winfo_y() + min(130, panel.winfo_height()))
         if focus:
             self.on_show_enter()
         return "break"
@@ -315,10 +327,16 @@ class CoverGrid(ttk.Frame):
         return "break"
 
     def select(self, item):
+        previous_row = self.episode_row()
         self.paint_tile(self.selected_item, False)
         self.selected_item = item
         self.paint_tile(item, True)
         self.on_select()
+        if previous_row != self.episode_row():
+            self.layout(max(1, self.canvas.winfo_width() - 8), force=True)
+        else:
+            self.place_episode_panel()
+        self.queue_scroll_work()
 
     def paint_tile(self, item, selected):
         if item not in self.tiles:
@@ -398,8 +416,8 @@ class CoverGrid(ttk.Frame):
     def refresh_visible_art(self, top, bottom):
         pending = []
         near_items = set()
-        first_row = max(0, self.cards.grid_location(10, max(0, int(top - OVERSCAN)))[1])
-        last_row = max(first_row, self.cards.grid_location(10, int(bottom + OVERSCAN))[1])
+        first_row = self.cover_row_at(top - OVERSCAN)
+        last_row = max(first_row, self.cover_row_at(bottom + OVERSCAN))
         start = first_row * self.columns
         stop = min(self.loaded_count, (last_row + 1) * self.columns)
         for cover in self.covers[start:stop]:
@@ -492,11 +510,13 @@ class CoverGrid(ttk.Frame):
         return "break"
 
     def reveal(self, button):
+        y0 = button.master.winfo_y()
+        self.reveal_range(y0, y0 + button.master.winfo_height())
+
+    def reveal_range(self, y0, y1):
         height = self.cards.winfo_height()
         top = self.canvas.canvasy(0)
         bottom = top + self.canvas.winfo_height()
-        y0 = button.master.winfo_y()
-        y1 = y0 + button.master.winfo_height()
         if height > 1 and y0 < top:
             self.canvas.yview_moveto(y0 / height)
         elif height > 1 and y1 > bottom:
@@ -519,9 +539,35 @@ class CoverGrid(ttk.Frame):
         self.columns = columns
         for item, (tile, *_) in self.tiles.items():
             self.place_tile(self.indices[item], tile)
+        self.place_episode_panel()
+
+    def episode_row(self):
+        index = self.indices.get(self.selected_item)
+        if self.current_show is not None and index is not None and self.columns:
+            return index // self.columns + 1
+        return None
+
+    def cover_row_at(self, y):
+        row = max(0, self.cards.grid_location(10, max(0, int(y)))[1])
+        episode_row = self.episode_row()
+        return row - 1 if episode_row is not None and row >= episode_row else row
+
+    def place_episode_panel(self):
+        if self.episode_panel is None:
+            return
+        row = self.episode_row()
+        if row is None:
+            self.episode_panel.grid_remove()
+        else:
+            self.episode_panel.grid(row=row, column=0, columnspan=self.columns,
+                                    padx=(1, 4), pady=(7, 11), sticky="ew")
 
     def place_tile(self, index, tile):
         column = index % self.columns
-        tile.grid(row=index // self.columns, column=column,
+        row = index // self.columns
+        episode_row = self.episode_row()
+        if episode_row is not None and row >= episode_row:
+            row += 1
+        tile.grid(row=row, column=column,
                   padx=(1, 5) if self.columns == 4 and column == 0 else (2, 4),
                   pady=3, sticky="n")
