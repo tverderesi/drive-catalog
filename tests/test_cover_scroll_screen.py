@@ -18,7 +18,8 @@ class CoverScrollScreenTests(unittest.TestCase):
             root = tk.Tk()
         except tk.TclError:
             self.skipTest("Continuous scroll UI regression needs a Tk display")
-        self.addCleanup(lambda: root.destroy() if root.winfo_exists() else None)
+        app = None
+        self.addCleanup(lambda: app.close() if app is not None else root.destroy())
         root.geometry("1108x710")
         with TemporaryDirectory() as temporary:
             path = Path(temporary) / "fixture.sqlite3"
@@ -46,7 +47,38 @@ class CoverScrollScreenTests(unittest.TestCase):
             self.assertTrue(queries and all(len(batch) <= ARTWORK_BATCH_SIZE for batch in queries))
             first_key = grid.item_key(grid.covers[0])
             first = grid.buttons[first_key]
-            _, title, subtitle, drive = grid.tiles[first_key]
+            tile, title, subtitle, drive = grid.tiles[first_key]
+            root.focus_force()
+            for widget in (tile, first, title, grid.canvas):
+                grid.canvas.yview_moveto(0)
+                root.update()
+                top = grid.canvas.canvasy(0)
+                widget.event_generate("<MouseWheel>", delta=-120)
+                root.update()
+                self.assertGreater(grid.canvas.canvasy(0), top, f"Wheel ignored over {widget.winfo_class()}")
+            try:
+                grid.canvas.event_generate("<TouchpadScroll>", delta=0)
+            except tk.TclError:
+                pass  # Tk 8.6 doesn't expose precision scroll events.
+            else:
+                grid.canvas.yview_moveto(0)
+                root.update()
+                top = grid.canvas.canvasy(0)
+                unit = int(grid.canvas.cget("yscrollincrement"))
+                first.event_generate("<TouchpadScroll>", delta=(6 << 16) | ((-17) & 0xffff))
+                root.update()
+                self.assertEqual(grid.canvas.canvasy(0), top)
+                first.event_generate("<TouchpadScroll>", delta=(-9 & 0xffff))
+                root.update()
+                self.assertEqual(grid.canvas.canvasy(0) - top, unit, "Small vertical deltas did not accumulate")
+                first.event_generate("<TouchpadScroll>", delta=12 << 16)
+                root.update()
+                self.assertEqual(grid.canvas.canvasy(0) - top, unit, "A horizontal gesture scrolled the grid")
+                first.event_generate("<TouchpadScroll>", delta=26)
+                root.update()
+                self.assertEqual(grid.canvas.canvasy(0), top, "Precision scroll-up moved the wrong way")
+            grid.canvas.yview_moveto(0)
+            root.update()
             self.assertEqual(title.cget("text"), "Movie 000 (2024)")
             self.assertEqual(subtitle.cget("text"), "Example Director")
             self.assertEqual(drive.cget("text"), "Fixture")
@@ -84,7 +116,7 @@ class CoverScrollScreenTests(unittest.TestCase):
             self.assertTrue(app.window.bind(shortcut))
             default_font = grid.caption_fonts["Title"].cget("size")
             anchor = grid.selected_item
-            grid.zoom_by(1)
+            first.event_generate("<MouseWheel>", delta=120, state=0x4)
             root.update()
             larger = grid.art_size
             self.assertGreater(larger[0], ART_SIZE[0])

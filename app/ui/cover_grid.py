@@ -117,8 +117,11 @@ class CoverGrid(ttk.Frame):
         self.canvas.bind("<Configure>", self.resize)
         self.bind("<Map>", lambda _: self.queue_scroll_work())
         self.bind("<Destroy>", self.cancel_scroll_work)
-        self.bind_scroll(self.canvas)
-        self.bind_scroll(self.cards)
+        self.windowing_system = self.tk.call("tk", "windowingsystem")
+        self.precise_remainder = 0
+        self.precise_scroll = bool(self.tk.call("info", "commands", "::tk::PreciseScrollDeltas"))
+        for target in (self.canvas, self.cards, scrollbar):
+            self.bind_scroll(target)
         self.drive_icon = library_icon(self, "drive")
         self.placeholders = {category: self.placeholder_for(icon)
                              for category, icon in CATEGORY_ICONS.items()}
@@ -135,15 +138,45 @@ class CoverGrid(ttk.Frame):
         return tile
 
     def bind_scroll(self, widget):
-        def scroll(event):
-            step = -1 if event.num == 4 or (event.num != 5 and event.delta > 0) else 1
-            if event.state & 0x4:  # Control-wheel is the pinch fallback on common Windows/Linux setups.
-                self.zoom_by(-step)
-            else:
-                self.canvas.yview_scroll(step * 3, "units")
-            return "break"
-        for sequence in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
-            widget.bind(sequence, scroll)
+        widget.bind("<MouseWheel>", self.scroll_wheel)
+        if self.windowing_system == "x11":
+            for sequence in ("<Button-4>", "<Button-5>"):
+                widget.bind(sequence, self.scroll_wheel)
+        if self.precise_scroll:
+            widget.bind("<TouchpadScroll>", self.scroll_precisely)
+
+    def scroll_wheel(self, event):
+        if event.num == 4:
+            ticks = 1
+        elif event.num == 5:
+            ticks = -1
+        elif event.delta:
+            ticks = max(1, abs(event.delta) // 120) * (1 if event.delta > 0 else -1)
+        else:
+            return None
+        self.precise_remainder = 0
+        if event.state & 0x4:  # Preserve the Control-wheel cover zoom fallback.
+            self.zoom_by(1 if ticks > 0 else -1)
+        else:
+            self.canvas.yview_scroll(-3 * ticks, "units")
+        return "break"
+
+    def scroll_precisely(self, event):
+        # Tk 9 packs signed horizontal and vertical pixel deltas in event.delta.
+        vertical = event.delta & 0xffff
+        if vertical & 0x8000:
+            vertical -= 0x10000
+        if not vertical:
+            return None
+        # Preserve the gallery's existing scroll unit and top alignment. Small
+        # precision events add up across the gesture instead of being dropped.
+        self.precise_remainder -= vertical
+        unit = int(self.canvas.cget("yscrollincrement"))
+        units = int(self.precise_remainder / unit)
+        if units:
+            self.precise_remainder -= units * unit
+            self.canvas.yview_scroll(units, "units")
+        return "break"
 
     def handle_trackpad_magnification(self, amount):
         if not self.winfo_ismapped():
@@ -232,6 +265,7 @@ class CoverGrid(ttk.Frame):
         self.indices = {self.item_key(cover): index for index, cover in enumerate(self.covers)}
         self.loaded_count = 0
         self.layout(max(1, self.canvas.winfo_width() - 8), force=True)
+        self.precise_remainder = 0
         self.canvas.yview_moveto(0)
         if self.covers:
             self.append_tiles()
@@ -324,6 +358,7 @@ class CoverGrid(ttk.Frame):
         movie = not grouped and cover.category == "Movies & videos"
         title = self.title_text(cover)
         tile = ttk.Frame(self.cards, style="Poster.TFrame", padding=5)
+        self.bind_scroll(tile)
         button = ttk.Button(tile, text=f"{title}\n{self.truncate(subtitle)}", image=fallback,
                             compound="image", style="Poster.TButton", command=action)
         button.pack(anchor="w")
