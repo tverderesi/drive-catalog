@@ -15,10 +15,11 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 import tkinter as tk
 
-from PIL import Image, ImageChops, ImageDraw, ImageGrab
+from PIL import Image, ImageChops, ImageColor, ImageDraw, ImageGrab
 
 from app.infrastructure.database import initialize, open_db
 from app.ui.window import Catalog
+from app.ui.library_components import TOKENS
 
 VIEWPORT = (1108, 710)
 SKETCH_WINDOW = (45, 58, 1153, 768)
@@ -175,8 +176,9 @@ def exercise(root, app, out):
     require(len(inspector.group.drives) == 2, "Wrong selected show drive count.")
     first_screen = out / "01-inline-episode-details.png"
     screenshot(root, first_screen)
-    require(inspector.table.item(rows[1], "text") == "E02", "Episode badge lost its label.")
-    require(bool(inspector.table.item(rows[1], "image")), "Compact episode row lacks its badge image.")
+    require(inspector.table.set(rows[1], "episode") == "E02", "Visible episode column lost its label.")
+    require(not inspector.table.item(rows[1], "image"), "Episode text unexpectedly depends on a raster badge.")
+    require("episode" in inspector.table["displaycolumns"], "The native episode column is hidden.")
     x, y, w, h = inspector.table.bbox(rows[1])
     x += inspector.table.winfo_rootx() - root.winfo_rootx()
     y += inspector.table.winfo_rooty() - root.winfo_rooty()
@@ -186,9 +188,11 @@ def exercise(root, app, out):
                 "Selected file row did not use the soft blue highlight.")
         require(pixels.getpixel((x + 3, y + 4)) == (248, 250, 253),
                 "Selected file row corner was squared off.")
-        badge_area = pixels.crop((x + 3, y + 12, x + 48, y + h - 12))
-        require(any(c == (219, 232, 250) for _, c in badge_area.getcolors(badge_area.width * badge_area.height)),
-                "Episode badge did not render in the visible row.")
+        label_area = pixels.crop((x + 8, y + 19, x + 42, y + h - 19))
+        label_colors = [c for _, c in label_area.getcolors(label_area.width * label_area.height)]
+        require(ImageColor.getrgb(TOKENS.ink) in label_colors,
+                "Episode code is not rendered visibly in the same ink as other labels.")
+        require((219, 232, 250) not in label_colors, "Obsolete filled badge color appeared.")
     # Native Treeview keyboard, multiselect and context-menu behavior must survive repainting.
     root.focus_force()
     inspector.table.focus_set()
@@ -205,8 +209,8 @@ def exercise(root, app, out):
         ky += inspector.table.winfo_rooty() - root.winfo_rooty()
         outline = pixels.convert("RGB").crop((kx, ky, kx + kw, ky + kh))
         colors = {c for _, c in outline.getcolors(outline.width * outline.height)}
-        require((95, 142, 222) not in colors and (228, 239, 254) in colors,
-                "Keyboard selection showed a focus border or lost the blue highlight.")
+        require(ImageColor.getrgb(TOKENS.focus) not in colors and ImageColor.getrgb(TOKENS.selected) in colors,
+                "Keyboard selection showed an outline or lost its fill.")
     require(app.inspector_title.get() == "Off the Air", "Keyboard selection did not update the details.")
     inspector.table.selection_add(rows[1])
     root.update()
@@ -227,14 +231,14 @@ def exercise(root, app, out):
     require(len(inspector.table.get_children()) == 9, "Season two should have nine items.")
     screenshot(root, out / "02-season-two.png")
 
-    # Resizing the inline panel retains badges while toggling the technical column.
+    # Resizing keeps readable native episode numbers while toggling the technical column.
     old_sash = app.body.sashpos(1)
     require(inspector.wide_specs and "technical" in inspector.table["displaycolumns"],
             "Inline episode list did not show its technical details column.")
     app.body.sashpos(1, 560)
     root.update()
-    require(not inspector.wide_specs and bool(inspector.table.item(inspector.table.get_children()[0], "image")),
-            "Narrowing the inline panel did not retain its badges.")
+    require(not inspector.wide_specs and tuple(inspector.table["displaycolumns"]) == ("episode", "title", "action"),
+            "Narrowing the inline panel hid the episode numbers.")
     app.body.sashpos(1, old_sash)
     root.update()
 
