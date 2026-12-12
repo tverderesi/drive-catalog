@@ -13,7 +13,7 @@ python -m tests.screen_catalog --sketch /path/to/approved-design.png \
 ```
 
 The harness captures the grouped view, a season change, descending sort, a
-drive filter, a 900×550 window, and an empty search. The native grid regression also scrolls through a larger library and checks incremental loading, keyboard navigation, and bounded artwork queries. It checks behavior before
+drive filter, a 900×550 window, an empty search, and a keyboard-selected episode. The episode checks also sample the rounded highlight and label colors, test multi-selection and its file menu, and resize the inspector between badge and technical-column modes. The native grid regression also scrolls through a larger library and checks incremental loading, keyboard navigation, and bounded artwork queries. It checks behavior before
 capturing each state; the final JSON and heatmap compare all RGB pixels at
 the sketch viewport. The X11 capture excludes the OS window frame. A strict
 run exits nonzero for any mismatch. A successful behavior check is not a

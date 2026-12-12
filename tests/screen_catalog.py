@@ -153,11 +153,68 @@ def exercise(root, app, out):
     require(app.selected_entry()[0] == "Portable", "Wrong episode selected.")
     require(inspector.group.episode_count == 12, "Wrong selected show episode count.")
     require(len(inspector.group.drives) == 2, "Wrong selected show drive count.")
-    screenshot(root, out / "01-approved-state.png")
+    first_screen = out / "01-approved-state.png"
+    screenshot(root, first_screen)
+    require(inspector.table.item(rows[1], "text") == "E02", "Episode badge lost its label.")
+    require(bool(inspector.table.item(rows[1], "image")), "Compact episode row lacks its badge image.")
+    x, y, w, h = inspector.table.bbox(rows[1])
+    x += inspector.table.winfo_rootx() - root.winfo_rootx()
+    y += inspector.table.winfo_rooty() - root.winfo_rooty()
+    with Image.open(first_screen) as pixels:
+        pixels = pixels.convert("RGB")
+        require(pixels.getpixel((x + w // 2, y + h // 2)) == (228, 239, 254),
+                "Selected file row did not use the soft blue highlight.")
+        require(pixels.getpixel((x + 3, y + 4)) == (248, 250, 253),
+                "Selected file row corner was squared off.")
+        badge_area = pixels.crop((x + 3, y + 12, x + 48, y + h - 12))
+        require(any(c == (219, 232, 250) for _, c in badge_area.getcolors(badge_area.width * badge_area.height)),
+                "Episode badge did not render in the visible row.")
+    # Native Treeview keyboard, multiselect and context-menu behavior must survive repainting.
+    root.focus_force()
+    inspector.table.focus_set()
+    inspector.table.focus(rows[1])
+    root.update()
+    inspector.table.event_generate("<Down>")
+    root.update()
+    require(inspector.table.selection() == (rows[2],), "Arrow navigation lost episode selection.")
+    keyboard_screen = out / "07-keyboard-selection.png"
+    screenshot(root, keyboard_screen)
+    with Image.open(keyboard_screen) as pixels:
+        kx, ky, kw, kh = inspector.table.bbox(rows[2])
+        kx += inspector.table.winfo_rootx() - root.winfo_rootx()
+        ky += inspector.table.winfo_rooty() - root.winfo_rooty()
+        outline = pixels.convert("RGB").crop((kx, ky, kx + kw, ky + kh))
+        require(any(c == (95, 142, 222) for _, c in outline.getcolors(outline.width * outline.height)),
+                "Focused episode lacked a distinct keyboard outline.")
+    inspector.table.selection_add(rows[1])
+    root.update()
+    require(len(inspector.selection()) == 2 and not inspector.bulk.instate(["disabled"]),
+            "Rounded rows no longer preserve multiple selected episodes.")
+    menu_calls = []
+    on_menu = inspector.on_menu
+    try:
+        inspector.on_menu = lambda *_: menu_calls.append(inspector.selection())
+        ax, ay, aw, ah = inspector.table.bbox(rows[1], "action")
+        inspector.table.event_generate("<Button-1>", x=ax + aw // 2, y=ay + ah // 2)
+        root.update()
+        require(menu_calls and len(menu_calls[0]) == 2, "Episode action did not preserve the selected files.")
+    finally:
+        inspector.on_menu = on_menu
 
     choose_season(root, inspector, "Season 2")
     require(len(inspector.table.get_children()) == 9, "Season two should have nine items.")
     screenshot(root, out / "02-season-two.png")
+
+    # Widening the same inspector must restore separate technical and episode columns.
+    old_sash = app.body.sashpos(1)
+    app.body.sashpos(1, 610)
+    root.update()
+    require(inspector.wide_specs and "technical" in inspector.table["displaycolumns"],
+            "Wider inspector did not restore the technical details column.")
+    app.body.sashpos(1, old_sash)
+    root.update()
+    require(not inspector.wide_specs and tuple(map(str, inspector.table.tk.splitlist(inspector.table["show"]))) == ("tree",),
+            "Returning to the compact inspector did not restore episode badges.")
 
     grid.descending.set(True)
     grid.reorder()
@@ -226,7 +283,7 @@ def main():
                 app.close()
             else:
                 window.destroy()
-    print("Six native UI fixture states passed.")
+    print("Seven native UI fixture states passed.")
     if ref is not None:
         with Image.open(args.output / "01-approved-state.png") as image:
             result = pixel_comparison(ref, image, args.output)
