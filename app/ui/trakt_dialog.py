@@ -91,7 +91,7 @@ def open_trakt(parent, fetch=read_watched, saved_credentials=None):
             if stored:
                 key, bearer = stored
         if not key or not bearer:
-            status.set("Enter a Trakt client ID and OAuth access token.")
+            status.set("Connect in Preferences → Connections, or enter a client ID and access token.")
             return
         client.set("")
         token.set("")
