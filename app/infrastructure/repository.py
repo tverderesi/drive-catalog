@@ -22,6 +22,21 @@ class CatalogRepository:
                                  (label, relative)).fetchone()
         return drive, details
 
+    def cover_artwork(self, entries):
+        """Read one bounded gallery page by exact key; no file-system or network access."""
+        if len(entries) > 24:
+            raise ValueError("Artwork requests must fit one gallery page.")
+        if not entries:
+            return {}
+        placeholders = ", ".join("(?, ?)" for _ in entries)
+        params = [part for entry in entries for part in entry]
+        with closing(open_db(self.database)) as db:
+            rows = db.execute(f"""WITH requested(drive, path) AS (VALUES {placeholders})
+                SELECT details.drive, details.path, details.artwork
+                FROM requested JOIN file_details AS details USING (drive, path)
+                WHERE length(details.artwork) BETWEEN 1 AND 1048576""", params)
+            return {(row["drive"], row["path"]): row["artwork"] for row in rows}
+
     def drive_root(self, label):
         with closing(open_db(self.database)) as db:
             row = db.execute("SELECT root FROM drives WHERE label=?", (label,)).fetchone()
