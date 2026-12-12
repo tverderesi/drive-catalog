@@ -37,6 +37,13 @@ Select a movie or TV episode and choose **Look up online…** in the file inspec
 
 Lookups are opt-in. Nothing is automatically matched, overwritten, or downloaded during a scan.
 
+## Library Sync
+
+Pick a shared folder and publish each device's snapshot. Other computers can
+browse those catalogs read-only. Local mount paths, private notes, credentials
+and actual media stay on the publishing device. Read the
+[Library Sync guide](docs/library-sync.md) before sharing a folder.
+
 ## Downloads / native builds
 
 The [Build native bundles workflow](https://github.com/tverderesi/drive-catalog/actions/workflows/build-bundles.yml) builds and tests standalone apps for Apple Silicon Macs, Intel Macs and 64-bit Windows. Download the standalone bundle for your platform from [GitHub Releases](https://github.com/tverderesi/drive-catalog/releases). For untagged test builds, use the artifact from a successful workflow run. The macOS archive contains `Drive Catalog.app`; extract it before opening. The Windows artifact contains `Drive-Catalog-Windows-x64.exe`. Python, Tk, Pillow and native Trash support are bundled; FFmpeg remains optional and can be installed through the in-app media tools button. These are unsigned development builds, not notarized or signed installers.
