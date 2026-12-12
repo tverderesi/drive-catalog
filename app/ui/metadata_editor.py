@@ -2,12 +2,14 @@
 import sqlite3
 import tkinter as tk
 from tkinter import ttk, messagebox
+from app.domain.manual_media import KEEP
 from app.domain.media_tags import technical_tags
+from app.ui.manual_show_editor import ArtworkEditor
 from app.domain.metadata import BULK_TAGS, EDITABLE_TAGS, visible_metadata
 from app.domain.classification import LIBRARY_CATEGORIES
 
 
-def edit_metadata(parent, label, relative, category, fields, save):
+def edit_metadata(parent, label, relative, category, fields, save, *, artwork=None):
     panel = tk.Toplevel(parent)
     panel.title('File Info')
     panel.transient(parent)
@@ -37,6 +39,15 @@ def edit_metadata(parent, label, relative, category, fields, save):
         ttk.Label(technical, text="No technical tags found. Rescan with FFmpeg tools installed.",
                   wraplength=410).pack(anchor="w")
     ttk.Button(technical, text="Close File Info", command=panel.destroy).pack(anchor="e", pady=(14, 0))
+    extras = ttk.Frame(tabs, padding=12)
+    tabs.add(extras, text="Cover and overview")
+    artwork_editor = ArtworkEditor(extras, existing=artwork)
+    artwork_editor.pack(fill="x")
+    ttk.Label(extras, text="Overview").pack(anchor="w", pady=(8, 3))
+    overview = tk.Text(extras, width=45, height=5, wrap="word")
+    overview.insert("1.0", str(fields.get("Overview", "")))
+    overview.pack(fill="both", expand=True)
+    ttk.Button(extras, text="Save changes", command=lambda: commit()).pack(anchor="e", pady=(10, 0))
     ttk.Label(frame, text='File Info', font=('TkDefaultFont', 16, 'bold')).grid(row=0, column=0, columnspan=2, sticky='w')
     ttk.Label(frame, text=f'{label} / {relative}', wraplength=550).grid(row=1, column=0, columnspan=2, sticky='w', pady=(4, 8))
     ttk.Label(frame, text='Changes are saved in Drive Catalog, not written into the original media file. They survive rescans.', wraplength=550).grid(row=2, column=0, columnspan=2, sticky='w', pady=(0, 12))
@@ -55,9 +66,12 @@ def edit_metadata(parent, label, relative, category, fields, save):
     def commit():
         changed = {tag: variable.get().strip() for tag, variable in variables.items()
                    if variable.get().strip() != str(initial.get(tag, ''))}
+        new_overview = overview.get("1.0", "end-1c").strip()
+        if new_overview != str(fields.get("Overview", "")):
+            changed["Overview"] = new_overview
         try:
-            if changed:
-                save(changed)
+            if changed or artwork_editor.action is not KEEP:
+                save(changed, artwork_editor.action)
         except Exception as error:
             messagebox.showerror('Unable to save metadata', str(error), parent=panel)
             return

@@ -4,6 +4,8 @@ from pathlib import PurePosixPath
 import re
 from unicodedata import normalize
 
+from app.domain.media_tags import MediaTag
+
 SORT_KEYS = ("Title", "Drive", "File size")
 EPISODE_SORT = "Season / episode"
 
@@ -20,21 +22,42 @@ class Cover:
     season: str = ""
     episode: str = ""
     has_artwork: bool = False
+    technical: tuple[MediaTag, ...] = ()
+    year: str = ""
+    director: str = ""
+
+
+def release_year(value):
+    """Only use an explicit year or ISO-like date, not an arbitrary number."""
+    match = re.match(r"^([12][0-9]{3})(?:$|-[0-9]{2}-[0-9]{2}$)", str(value).strip())
+    return match[1] if match else ""
+
+
+def movie_caption(title, year, width=24):
+    suffix = f" ({year})" if year else ""
+    if suffix and title.endswith(suffix):
+        title = title[:-len(suffix)]
+    budget = max(5, width - len(suffix))
+    if len(title) > budget:
+        title = title[:budget - 3].rstrip() + "..."
+    return title + suffix
 
 
 def episode_title(path, title, episode):
     """Keep a saved title; simplify the file-derived episode caption."""
     stem = PurePosixPath(path.replace(chr(92), "/")).stem
     if title and title != stem:
-        return title
+        clean = re.sub(r"(?i)\s+[([](?:[0-9]{3,4}[pi]|4k|8k)(?:[ ._-].*)?[)\]]?\s*$",
+                       "", title).rstrip()
+        return clean or title
     tail = re.split(r"(?i)(?:^|[._ -])(?:s[0-9]{1,2}[._ -]*e[0-9]{1,3}|[0-9]{1,2}x[0-9]{1,3})", stem, maxsplit=1)
     if len(tail) != 2:
         return title or stem
     release = re.split(
-        r"(?i)(?:^|[._ -])(?:[0-9]{3,4}[pi]|4k|8k|hevc|x26[45]|av1|web[._ -]?dl|bluray|amzn|(?:8|10|12)bit)(?:$|[._ -])",
+        r"(?i)(?:^|[._ (\[-])(?:[0-9]{3,4}[pi]|4k|8k|hevc|x26[45]|av1|web[._ -]?dl|bluray|amzn|(?:8|10|12)bit)(?:$|[._ )\]-])",
         tail[1], maxsplit=1,
     )[0]
-    clean = re.sub(r"[._]+", " ", release).strip(" -")
+    clean = re.sub(r"[._]+", " ", release).strip(" -([")
     return clean or (f"Episode {episode}" if episode else title or stem)
 
 
