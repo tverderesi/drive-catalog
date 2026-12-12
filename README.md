@@ -4,7 +4,7 @@ Drive Catalog indexes external drives so you can find files, browse media metada
 
 ## Screenshots
 
-**Inventory** shows which drive each file is on and lets you filter by file type.
+**Inventory** opens in Covers. Switch to List for the table shown below.
 
 ![Inventory showing nine sample files across the Archive and Portable drives](docs/screenshots/inventory.jpg)
 
@@ -16,6 +16,90 @@ Drive Catalog indexes external drives so you can find files, browse media metada
 
 Run the app where your external drives are connected. You’ll need Python 3.10 or newer with Tkinter. Use `py drive_catalog.py` on Windows or `python3 drive_catalog.py` on macOS and Linux. Select **Add drive** and choose the drive’s root folder.
 
-Choose a content type for a suggested physical label, such as `MU-001` for music or `SW-001` for software. Print the same label for the drive enclosure. The **Drives** tab lets you copy labels, update them, and find the files on each drive.
+Use **Install media tools** to set up optional FFmpeg and Pillow support. The scan shows a percentage, count, and current path. **Organized view** groups catalog files offline; **Organize files on drive** previews non-overwriting moves of loose files and single-category folders. The library excludes music so it can be managed independently by MusicBee. See the [full setup and usage guide](README.txt).
 
-FFmpeg enables media metadata and local artwork previews. Pillow adds image details such as camera make and model. See the [full setup and usage guide](README.txt).
+## Media library interface
+
+- Browse the sortable cover grid with continuous scrolling, or switch Inventory to List for the detailed table. TV episodes are grouped into one card per show; selecting a show leaves the grid in place and opens a season filter and episode list at right. Duplicate copies stay available. Use arrows and Enter in the grid, Escape to return from a show, and right-click or Shift+F10 for file actions. Resize covers with Command+/Command− (Ctrl on Windows and Linux) or Cover Size in the library menu. On macOS the View menu also provides these commands and sidebar/inspector toggles. Covers use cached artwork and work with drives unplugged. Rescan with Pillow available to cache thumbnails for cataloged pictures. Missing artwork gets a stable geometric poster generated locally. Real cached artwork always takes precedence. Movie covers show the title, known release year and director, plus the cataloged drive. Library Preferences controls the default view, sort order, and geometric covers.
+- Use the library and device filters in the left sidebar, with context-specific columns (TV show, season, episode, title, duration, and more), sortable headers, and a file inspector with saved artwork.
+- Open **File Info** for editable catalog metadata and a separate read-only technical table. FFprobe values and filename hints are labeled separately.
+- Select several rows or episodes using Shift or Ctrl / Command to edit shared metadata. Only checked fields change, in a single catalog transaction; original media tags are not overwritten.
+- Select **Copy to folder** to copy files without moving or replacing them. **Rename file** previews a single physical rename, preserves the extension, and refuses unsafe or already-used names.
+- Move a selected file to the operating system Trash / Recycle Bin after confirming its full path. Unavailable recycling or changed/offline files produce an error rather than a permanent deletion attempt.
+- Physical organization previews loose files and single-category folders. Folders with multiple files move together; a folder containing exactly one file is flattened, and the source folder is removed only if empty. Existing targets and mixed/music folders are skipped. Successful moves remove the original path.
+
+## Internet metadata lookup
+
+Select a movie or TV episode and choose **Look up online…** in the file inspector. Edit the suggested title and year, search, select a matching result, preview its details and poster, then save. The tool sends only the search title and optional year/season/episode values to the selected service; it never uploads a media file or the full local path. Imported tags and poster thumbnails are stored offline and survive rescans and organizer moves.
+
+- **TVmaze** — free, no API token needed for TV shows, including episode names and air dates. [TVmaze API](https://www.tvmaze.com/api), [CC BY-SA data license](https://creativecommons.org/licenses/by-sa/4.0/).
+- **TMDB** — movies and TV shows, with genres, release dates, descriptions, and posters. Enter your [API Read Access Token](https://www.themoviedb.org/settings/api) in the lookup dialog; it is remembered for the current session only. Alternatively set `TMDB_READ_TOKEN` in your environment. This product uses the TMDB API but is not endorsed or certified by TMDB.
+
+Lookups are opt-in. Nothing is automatically matched, overwritten, or downloaded during a scan.
+
+## Downloads / native builds
+
+The [Build native bundles workflow](https://github.com/tverderesi/drive-catalog/actions/workflows/build-bundles.yml) builds and tests standalone apps for Apple Silicon Macs, Intel Macs and 64-bit Windows. Download the standalone bundle for your platform from [GitHub Releases](https://github.com/tverderesi/drive-catalog/releases). For untagged test builds, use the artifact from a successful workflow run. The macOS archive contains `Drive Catalog.app`; extract it before opening. The Windows artifact contains `Drive-Catalog-Windows-x64.exe`. Python, Tk, Pillow and native Trash support are bundled; FFmpeg remains optional and can be installed through the in-app media tools button. These are unsigned development builds, not notarized or signed installers.
+
+To build locally on macOS or Windows using Python 3.15:
+
+```sh
+python -m pip install -r packaging/requirements.txt
+python packaging/build.py
+```
+
+The native package is generated under `dist/`. The build runs a startup smoke test against a temporary catalog so it does not touch a real catalog.
+
+
+### Publish a new version
+
+Green pushes to `main` can publish previews automatically. Use Conventional Commit
+titles for squash merges: `fix:` bumps the patch, `feat:` bumps the minor, and
+`!:` or a `BREAKING CHANGE:` footer bumps the major. The semantic-release
+commit analyzer decides the highest bump since the latest reachable version
+tag. A docs or maintenance-only push still builds artifacts, but does not
+publish. Automatic versions use `vMAJOR.MINOR.PATCH-preview.1`; the build
+products are not signed or notarized, and no automated release is marked latest.
+
+To cut a manual build and release, push a new version tag from `main` history.
+Use a preview suffix to make the unsigned status clear. For example:
+
+```sh
+git switch main
+git pull --ff-only
+git tag v0.1.1-preview.1
+git push origin v0.1.1-preview.1
+```
+
+GitHub Actions runs the same native tests and smoke builds as a pull request. It publishes the three direct downloads and `SHA256SUMS.txt` only after all builds succeed and the full asset set is verified. All releases from this workflow are previews, even when an operator supplies
+a tag without the suffix. The release job refuses existing releases or drafts
+instead of overwriting them. If a run fails after reserving a tag, inspect the
+run's verified artifacts and any existing draft before publishing manually.
+If another release tag changes while a preview is being prepared, rerun all
+jobs to replan without moving tags. Pull requests, non-main branches and manual build-only
+dispatches never publish. Tag restrictions still apply; automatic releasing
+uses only GitHub Actions' built-in token and does not bypass a ruleset.
+
+## Architecture
+
+A layered modular monolith separates the interface, application workflows, domain rules and platform integrations:
+
+```text
+app/
+  __main__.py           # application entry point
+  ui/window.py          # Tkinter presentation and controller
+  application/          # workflows, service facade, background jobs
+  domain/               # classification rules and immutable move commands
+  infrastructure/       # SQLite repository, file operations, media adapters
+  assets/               # original icon and platform icon formats
+packaging/              # native bundle build scripts and dependencies
+tests/                  # automated regression tests
+```
+
+`drive_catalog.py` remains a compatibility launcher; `python -m app` is also supported. The database format and location are unchanged.
+
+Design patterns: MVC-style presentation, read-side Repository, ordered Strategy chain for file classification, coalesced progress Observer, immutable move Command, and platform Adapters. Run the tests with `python3 -m unittest discover -v`.
+
+### Physical drive labels
+
+When adding a drive, choose a content type to get an optional suggested label such as `SW-001` for software or `MIX-001` for mixed drives. Use the same text on the enclosure. Open **Library actions → Drive labels** to see saved locations and counts, copy a label, or browse a drive's files. Changing a label updates the local catalog and preserves its metadata; it does not rename anything on the physical drive. Music remains excluded from new scans even if you choose a music label.
