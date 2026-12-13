@@ -49,8 +49,7 @@ example paths on your own machine and leave tool confirmation enabled:
 
 Your [Gemini authentication][gemini-auth] is configured separately. Do not place
 the Gemini API key in this server entry; catalog tools use no API key and
-make no network requests. A separate [iTunes ID tool](apple-movies.md#optional-mcp-lookup-by-id)
-is available only if you explicitly enable it. The Gemini client may send selected tool
+make no network requests. The Gemini client may send selected tool
 results to Google as chat context when you invoke a tool. The tools return
 catalog metadata only by default, never media contents.
 
@@ -80,7 +79,7 @@ app can still operate normally.
 Run the stdio, privacy and read-only fixture tests with
 `python -m unittest tests.test_mcp_catalog -v`. Packaging also exercises the
 frozen launcher through real subprocess pipes before distributing it; the test
-uses a temporary synthetic catalog and does not call iTunes.
+uses a temporary synthetic catalog and does not contact any provider.
 
 [lifecycle]: https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle
 [stdio]: https://modelcontextprotocol.io/specification/2025-11-25/basic/transports

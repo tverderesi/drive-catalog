@@ -38,10 +38,11 @@ Use **Install media tools** to set up optional FFmpeg and Pillow support. The sc
 
 ## Internet metadata lookup
 
-Select a movie or TV episode and choose **Look up online…** in the file inspector. Edit the suggested title and year, search, select a matching result, preview its details and poster, then save. The tool sends only the search title and optional year/season/episode values to the selected service; it never uploads a media file or the full local path. Imported tags and poster thumbnails are stored offline and survive rescans and organizer moves.
+Select a movie or TV episode and choose **Look up online…** in the file inspector. Edit the suggested title and year, search, select a matching result, preview its details, then save. Movie lookup does not download artwork. The tool only sends the entered title and relevant provider identifiers or filters; it never uploads a media file or the full local path. Imported tags and supported TV thumbnails are stored offline and survive rescans and organizer moves.
 
 - **TVmaze** — free, no API token needed for TV shows, including episode names and air dates. [TVmaze API](https://www.tvmaze.com/api), [CC BY-SA data license](https://creativecommons.org/licenses/by-sa/4.0/).
-- **TMDB** — movies and TV shows, with genres, release dates, descriptions, and posters. Enter your [API Read Access Token](https://www.themoviedb.org/settings/api) in the lookup dialog; it is remembered for the current session if entered in lookup. To save it across restarts, use [Preferences → Connections](docs/connections.md) on macOS or Windows. Alternatively set `TMDB_READ_TOKEN` in your environment. This product uses the TMDB API but is not endorsed or certified by TMDB.
+- **[Wikidata](docs/wikidata-movies.md)** — movies only, with title, release date or year, directors, genres and the source item when available. No account or key; existing artwork stays.
+- **TMDB** — an optional TV-only provider with genres, dates, descriptions and posters. Enter your [API Read Access Token](https://www.themoviedb.org/settings/api) in the lookup dialog; it is remembered for the current session if entered in lookup. To save it across restarts, use [Preferences → Connections](docs/connections.md) on macOS or Windows. Alternatively set `TMDB_READ_TOKEN` in your environment. This product uses the TMDB API but is not endorsed or certified by TMDB.
 
 Lookups are opt-in. Nothing is automatically matched, overwritten, or downloaded during a scan.
 

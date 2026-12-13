@@ -13,13 +13,13 @@ from urllib.parse import urlencode, urlparse
 from urllib.request import Request, build_opener, HTTPSHandler, HTTPRedirectHandler
 
 from app.domain.metadata import episode_coordinates
-from app.infrastructure.apple_movies import APPLE_MOVIES, movie_details, movie_reference, search_movies
+from app.infrastructure.wikidata_movies import WIKIDATA, movie_details, search_movies
 
 
 @dataclass(frozen=True)
 class Match:
     provider: str
-    identifier: int
+    identifier: int | str
     title: str
     date: str
     overview: str
@@ -41,10 +41,12 @@ class _SameHostRedirect(HTTPRedirectHandler):
 
 def _request(url, token='', limit=3_000_000):
     parsed = urlparse(url)
-    allowed = {'api.tvmaze.com', 'static.tvmaze.com', 'api.themoviedb.org', 'image.tmdb.org', 'itunes.apple.com'}
+    allowed = {'api.tvmaze.com', 'static.tvmaze.com', 'api.themoviedb.org', 'image.tmdb.org', 'www.wikidata.org'}
     if parsed.scheme != 'https' or parsed.hostname not in allowed:
         raise ValueError('Unrecognized metadata provider URL.')
     headers = {'User-Agent': 'DriveCatalog/1.0', 'Accept': '*/*'}
+    if parsed.hostname == 'www.wikidata.org':
+        headers['User-Agent'] = 'DriveCatalog/0.4 (https://github.com/tverderesi/drive-catalog)'
     if token and parsed.hostname == 'api.themoviedb.org':
         headers['Authorization'] = 'Bearer ' + token
     try:
@@ -66,7 +68,7 @@ def _request(url, token='', limit=3_000_000):
         if error.code in (401, 403):
             if parsed.hostname == 'api.themoviedb.org':
                 raise OSError('The metadata service rejected access. Check your TMDB read access token.') from error
-            raise OSError('The metadata service rejected access. Try another provider.') from error
+            raise OSError('The metadata service rejected access.') from error
         if error.code == 429:
             raise OSError('Too many requests. Wait a moment and try again.') from error
         if error.code == 404:
@@ -90,25 +92,18 @@ def _tvmaze_image(item):
     return (item.get('image') or {}).get('medium') or ''
 
 
-def search(provider, query, category, year='', token='', *, storefront='US'):
+def search(provider, query, category, year='', token='', *, language='en'):
     query = query.strip()
     if not query:
         raise ValueError('Enter a movie or TV-show title.')
-    if provider == APPLE_MOVIES:
-        if category != "Movies & videos":
-            raise ValueError("Apple movie lookup does not search TV shows.")
-        reference = movie_reference(query, storefront)
-        if reference:
-            identifier, storefront = reference
-            results = [(identifier, movie_details(_json, identifier, storefront))]
-        else:
-            results = search_movies(_json, query, year, storefront)
-        return [Match(provider, identifier, fields["Title"], fields.get("Date", ""), "",
-                      fields={**fields, "Storefront": storefront})
-                for identifier, fields in results[:20]]
+    if category == "Movies & videos":
+        if provider != WIKIDATA:
+            raise ValueError("Wikidata is the only movie metadata provider.")
+        return [Match(provider, identifier, title, released, "", fields={"Language": language})
+                for identifier, title, released in search_movies(_json, query, year, language)]
+    if category != 'TV shows':
+        raise ValueError("Online metadata lookup only supports cataloged movies and TV shows.")
     if provider == 'TVmaze':
-        if category != 'TV shows':
-            raise ValueError('TVmaze only supports TV shows. Choose Apple or TMDB for movies.')
         data = _json('https://api.tvmaze.com/search/shows?' + urlencode({'q': query}))
         results = []
         for row in data[:20]:
@@ -124,13 +119,12 @@ def search(provider, query, category, year='', token='', *, storefront='US'):
     token = token.strip() or os.environ.get('TMDB_READ_TOKEN', '').strip()
     if not token:
         raise ValueError('Enter your TMDB API Read Access Token for this session.')
-    tv = category == 'TV shows'
-    kind = 'tv' if tv else 'movie'
     params = {'query': query, 'include_adult': 'false', 'language': 'en-US'}
     if year:
-        params['first_air_date_year' if tv else 'year'] = year
-    data = _json('https://api.themoviedb.org/3/search/' + kind + '?' + urlencode(params), token)
-    return [Match(provider, int(row['id']), row.get('name' if tv else 'title') or '', row.get('first_air_date' if tv else 'release_date') or '', row.get('overview') or '', _poster(row.get('poster_path'))) for row in data.get('results', [])[:20]]
+        params['first_air_date_year'] = year
+    data = _json('https://api.themoviedb.org/3/search/tv?' + urlencode(params), token)
+    return [Match(provider, int(row['id']), row.get('name') or '', row.get('first_air_date') or '',
+                  row.get('overview') or '', _poster(row.get('poster_path'))) for row in data.get('results', [])[:20]]
 
 
 def artwork_png(url):
@@ -157,14 +151,15 @@ def _check_episode(payload, keys, expected):
 
 
 def details(match, category, season='', episode='', token=''):
-    if match.provider == APPLE_MOVIES:
-        if category != "Movies & videos":
-            raise ValueError("Apple movie lookup does not search TV shows.")
-        return movie_details(_json, match.identifier, match.fields.get("Storefront", "")), None
-    tv = category == 'TV shows'
+    if category == "Movies & videos":
+        if match.provider != WIKIDATA:
+            raise ValueError("Wikidata is the only movie metadata provider.")
+        return movie_details(_json, match.identifier, match.fields.get("Language", "")), None
+    if category != 'TV shows':
+        raise ValueError("Online metadata lookup only supports cataloged movies and TV shows.")
     season, episode = str(season).strip(), str(episode).strip()
-    coordinates = episode_coordinates(season, episode) if tv else None
-    if tv and (season or episode) and coordinates is None:
+    coordinates = episode_coordinates(season, episode)
+    if (season or episode) and coordinates is None:
         raise ValueError("Enter both numeric season and episode, or leave both blank.")
     episode_known = coordinates is not None
     fields = {'Metadata source': match.provider, 'Source URL': match.fields.get('Source URL', ''), 'Overview': match.overview, 'Date': match.date}
@@ -180,27 +175,18 @@ def details(match, category, season='', episode='', token=''):
         token = token.strip() or os.environ.get('TMDB_READ_TOKEN', '').strip()
         if not token:
             raise ValueError('Enter your TMDB API Read Access Token.')
-        kind = 'tv' if tv else 'movie'
-        base = f'https://api.themoviedb.org/3/{kind}/{match.identifier}'
-        data = _json(base + ('?language=en-US' if tv else '?language=en-US&append_to_response=credits'), token)
+        base = f'https://api.themoviedb.org/3/tv/{match.identifier}'
+        data = _json(base + '?language=en-US', token)
         if type(data.get("id")) is not int or data["id"] != match.identifier:
             raise ValueError("The provider details do not match the selected result.")
-        fields.update({'Source URL': f'https://www.themoviedb.org/{kind}/{match.identifier}', 'Genre': ', '.join(g['name'] for g in data.get('genres', [])), 'Overview': data.get('overview') or match.overview, 'Date': data.get('first_air_date' if tv else 'release_date') or match.date})
+        fields.update({'Source URL': f'https://www.themoviedb.org/tv/{match.identifier}', 'Genre': ', '.join(g['name'] for g in data.get('genres', [])), 'Overview': data.get('overview') or match.overview, 'Date': data.get('first_air_date') or match.date})
         image = _poster(data.get('poster_path')) or image
-        if tv:
-            fields['Show'] = match.title
-            if episode_known:
-                info = _json(f'{base}/season/{int(season)}/episode/{int(episode)}?language=en-US', token)
-                _check_episode(info, ("season_number", "episode_number"), coordinates)
-                fields.update({'Title': info.get('name'), 'Season': season, 'Episode': episode, 'Date': info.get('air_date'), 'Overview': info.get('overview') or fields['Overview']})
-        else:
-            fields['Title'] = data.get('title') or match.title
-            fields['Original title'] = data.get('original_title') or ''
-            crew = (data.get('credits') or {}).get('crew', [])
-            directors = [person['name'].strip() for person in crew
-                         if isinstance(person, dict) and person.get('job') == 'Director'
-                         and isinstance(person.get('name'), str) and person['name'].strip()]
-            fields['Director'] = ', '.join(dict.fromkeys(directors))
+        fields['Show'] = match.title
+        if episode_known:
+            info = _json(f'{base}/season/{int(season)}/episode/{int(episode)}?language=en-US', token)
+            _check_episode(info, ("season_number", "episode_number"), coordinates)
+            fields.update({'Title': info.get('name'), 'Season': season, 'Episode': episode,
+                           'Date': info.get('air_date'), 'Overview': info.get('overview') or fields['Overview']})
     else:
         raise ValueError("Unknown metadata provider.")
     return {key: str(value)[:4000] for key, value in fields.items() if value}, artwork_png(image)
