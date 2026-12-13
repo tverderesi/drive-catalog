@@ -1,6 +1,7 @@
 # Ask Catalog
 
-Open **Integrations → Ask Catalog**. Type a title or a question such as
+Click **Ask Catalog** next to the library search, or open **Integrations → Ask Catalog**.
+The button doesn’t change or send your current library search. Type a title or a question such as
 “Which drive has Jurassic Park?” and choose **Search locally**. Results come
 from the same read-only query layer as the local MCP connector. Click a result
 to reveal its cataloged drive and relative location; double-click or use

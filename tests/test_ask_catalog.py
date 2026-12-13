@@ -15,6 +15,7 @@ from app.infrastructure.ask_ai import profile, read_profile, save_profile, trans
 from app.infrastructure.connection_credentials import ConnectionCredentials
 from app.infrastructure.database import initialize, open_db
 from app.ui.ask_catalog import open_ai_settings, open_ask_catalog
+from app.ui.window import Catalog
 
 
 def nodes(widget):
@@ -173,3 +174,37 @@ class AskCatalogTests(unittest.TestCase):
             self.assertEqual(sent, [("http://127.0.0.1:11434/v1/chat/completions", "Find Fixture?", "")])
             self.assertEqual(len(table.get_children()), 1)
             panel.destroy()
+
+
+class AskCatalogToolbarTests(unittest.TestCase):
+    def test_button_opens_ask_catalog_without_changing_the_search(self):
+        try:
+            root = tk.Tk()
+        except tk.TclError:
+            self.skipTest("Ask Catalog toolbar needs a Tk display")
+        with TemporaryDirectory() as temporary:
+            path = Path(temporary) / "fixture.sqlite3"
+            initialize(path)
+            app = None
+            try:
+                app = Catalog(root, path)
+                root.geometry("900x550")
+                root.update()
+                app.search_entry.insert(0, "An existing library filter")
+                self.assertTrue(app.ask_button.winfo_ismapped())
+                self.assertLess(app.search_entry.winfo_rootx(), app.ask_button.winfo_rootx())
+                self.assertLessEqual(app.ask_button.winfo_rootx() + app.ask_button.winfo_width(),
+                                     root.winfo_rootx() + root.winfo_width())
+                app.ask_button.invoke()
+                root.update()
+                dialog, = [item for item in root.winfo_children()
+                           if isinstance(item, tk.Toplevel) and item.title() == "Ask Catalog"]
+                self.assertTrue(any(isinstance(item, ttk.Button) and item.cget("text") == "Search locally"
+                                    for item in nodes(dialog)))
+                self.assertEqual(app.search.get(), "An existing library filter")
+                dialog.destroy()
+            finally:
+                if app is not None:
+                    app.close()
+                else:
+                    root.destroy()
