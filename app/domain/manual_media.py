@@ -22,6 +22,15 @@ class ShowDetails:
     artwork: bytes | None = None
 
 
+@dataclass(frozen=True)
+class ShowInfoPreview:
+    key: str
+    provider_id: int
+    previous: ShowDetails | None
+    details: ShowDetails
+    cover: bytes | None
+
+
 def show_identity(group_title):
     if not isinstance(group_title, str):
         raise ValueError("The show key must be text.")

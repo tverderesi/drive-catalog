@@ -14,7 +14,7 @@ def season_label(cover):
 
 
 class ShowInspector(ttk.Frame):
-    def __init__(self, parent, icon, on_open, on_menu, on_bulk, on_back, on_select, on_fetch=None):
+    def __init__(self, parent, icon, on_open, on_menu, on_bulk, on_back, on_select, on_fetch=None, on_show_lookup=None):
         style = ttk.Style(parent)
         round_frame(style, "InlineEpisodes", PANEL, None)
         super().__init__(parent, style="InlineEpisodes.TFrame", padding=(14, 12))
@@ -40,6 +40,11 @@ class ShowInspector(ttk.Frame):
         ttk.Button(hero, text="Close episodes", style="Inspector.Tool.TButton", command=self.on_back).pack(side="right")
         self.subtitle = ttk.Label(self, style="Inspector.Hint.TLabel")
         self.subtitle.pack(anchor="w", pady=(4, 0), padx=(24, 0))
+        self.show_lookup = None
+        if on_show_lookup is not None:
+            self.show_lookup = ttk.Button(self, text="Look up show info", command=on_show_lookup,
+                                          style="Inspector.Tool.TButton")
+            self.show_lookup.pack(anchor="w", pady=(6, 0), padx=(24, 0))
 
         controls = ttk.Frame(self, style="Inspector.TFrame")
         controls.pack(fill="x", pady=(9, 7))
@@ -49,7 +54,7 @@ class ShowInspector(ttk.Frame):
         self.season_filter.pack(side="right")
         self.fetch = None
         if self.on_fetch is not None:
-            self.fetch = ttk.Button(controls, text="Fetch metadata", command=self.on_fetch,
+            self.fetch = ttk.Button(controls, text="Fetch episode metadata", command=self.on_fetch,
                                     style="Inspector.Tool.TButton")
             self.fetch.pack(side="right", padx=(0, 6))
         self.season_filter.bind("<<ComboboxSelected>>", lambda _: self.show_season())
@@ -174,6 +179,8 @@ class ShowInspector(ttk.Frame):
         self.on_select()
 
     def update_selection(self):
+        if self.show_lookup is not None:
+            self.show_lookup.configure(state="disabled" if self.busy else "normal")
         if self.fetch is not None:
             self.fetch.configure(state="disabled" if self.busy else "normal")
         amount = len(self.selection())

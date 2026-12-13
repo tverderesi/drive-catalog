@@ -284,7 +284,8 @@ class Catalog:
                                        lambda: self.show_inspector.focus_episodes(), self.show_details, self.edit_show)
             self.show_inspector = ShowInspector(self.grid_view.cards, self.icons["tv"], self.show_selected,
                                                 self.popup_file_menu, self.edit_batch, self.grid_view.back,
-                                                self.episode_selection_changed, self.fetch_show_metadata)
+                                                self.episode_selection_changed, self.fetch_show_metadata,
+                                                self.lookup_show_info)
             self.grid_view.episode_panel = self.show_inspector
             self.grid_view.sort_by.set(self.preferences.sort)
             self.grid_view.generated_covers = self.preferences.generated_covers
@@ -616,6 +617,18 @@ class Catalog:
         if show and not (self.busy or self.copying or self.organizing):
             from app.ui.show_episode_lookup import open_show_episode_lookup
             open_show_episode_lookup(self.window, self.service, show, self.refresh)
+
+    def lookup_show_info(self):
+        show = self.active_show()
+        if (show and self.grid_view.supports_show_info(show)
+                and not (self.busy or self.copying or self.organizing)):
+            from app.ui.show_episode_lookup import open_show_episode_lookup
+
+            def saved():
+                self.refresh()
+                self.status.set("Show information updated from TVmaze. Episodes were not changed.")
+
+            open_show_episode_lookup(self.window, self.service, show, saved, show_only=True)
 
     def edit_show(self, group):
         if self.busy:

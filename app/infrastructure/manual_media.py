@@ -41,15 +41,20 @@ class ShowDetailsRepository:
                                                            row["overview"], row["artwork"])
         return results
 
-    def save(self, group_key, details, *, artwork=KEEP):
+    def save(self, group_key, details, *, artwork=KEEP, expected=...):
         key = show_identity(group_key)
         fields = clean_show_details(details)
         cover = _new_artwork(artwork)
         with closing(open_db(self.database)) as db, db:
             db.execute("BEGIN IMMEDIATE")
-            if artwork is KEEP:
-                row = db.execute("SELECT artwork FROM show_details WHERE show_key=?", (key,)).fetchone()
-                cover = row["artwork"] if row else None
+            if artwork is KEEP or expected is not ...:
+                row = db.execute("SELECT title, year, genre, overview, artwork FROM show_details WHERE show_key=?",
+                                 (key,)).fetchone()
+                current = ShowDetails(*row) if row else None
+                if expected is not ... and current != expected:
+                    raise ValueError("Show information changed. Preview again before saving.")
+                if artwork is KEEP:
+                    cover = current.artwork if current else None
             if cover is None and not any((fields.title, fields.year, fields.genre, fields.overview)):
                 db.execute("DELETE FROM show_details WHERE show_key=?", (key,))
                 return
