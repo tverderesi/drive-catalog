@@ -89,6 +89,9 @@ class Catalog:
         toolbar.pack(fill="x")
         ttk.Label(toolbar, text="Drive Catalog", style="Library.Title.TLabel").pack(side="left")
         self.search = tk.StringVar()
+        self.ask_button = ttk.Button(toolbar, text="Ask Catalog", style="Library.Tool.TButton",
+                                     command=self.ask_catalog)
+        self.ask_button.pack(side="right", padx=(8, 0))
         search_box = ttk.Frame(toolbar, style="SearchBox.TFrame", padding=(8, 3))
         search_box.pack(side="right")
         search_icon = ttk.Label(search_box, image=self.icons["search"], style="SearchBox.TLabel")
