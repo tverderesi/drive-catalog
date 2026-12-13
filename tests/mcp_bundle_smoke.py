@@ -42,28 +42,26 @@ def check_mcp_launcher(command, *, timeout=30):
         for key in ("DISPLAY", "WAYLAND_DISPLAY", "TMDB_READ_TOKEN"):
             env.pop(key, None)
 
-        def launch(path, *, opt_in=False, input_bytes=payload):
-            flags = ["--enable-itunes-lookup"] if opt_in else []
-            return subprocess.run([*command, "--catalog", str(path), *flags],
+        def launch(path, *, input_bytes=payload):
+            return subprocess.run([*command, "--catalog", str(path)],
                                   input=input_bytes, capture_output=True,
                                   cwd=fixture, env=env, timeout=timeout)
 
         unchanged = catalog.read_bytes()
         offline = ["list_drives", "search_files"]
-        for opt_in in (False, True):
-            reply = launch(catalog, opt_in=opt_in)
-            require(reply.returncode == 0 and reply.stderr == b"", "MCP process failed or wrote diagnostics")
-            rows = list(map(json.loads, reply.stdout.splitlines()))
-            require([row["id"] for row in rows] == [1, 2, 3], "Unexpected MCP stdout framing")
-            require(rows[0]["result"]["protocolVersion"] == "2025-11-25", "Unexpected MCP protocol")
-            advertised = [tool["name"] for tool in rows[1]["result"]["tools"]]
-            require(advertised == offline + (["lookup_itunes_movie"] if opt_in else []),
-                    "Only the expected read-only tools may be advertised")
-            result = rows[2]["result"]["structuredContent"]
-            require(result["files"] == expected, "MCP did not return the expected bounded fixture record")
-            require(not any(marker in reply.stdout for marker in
-                            (b"private-mount-marker", b"private-note-marker", b"artwork-marker")),
-                    "MCP returned private fixture fields")
+        reply = launch(catalog)
+        require(reply.returncode == 0 and reply.stderr == b"", "MCP process failed or wrote diagnostics")
+        rows = list(map(json.loads, reply.stdout.splitlines()))
+        require([row["id"] for row in rows] == [1, 2, 3], "Unexpected MCP stdout framing")
+        require(rows[0]["result"]["protocolVersion"] == "2025-11-25", "Unexpected MCP protocol")
+        advertised = [tool["name"] for tool in rows[1]["result"]["tools"]]
+        require(advertised == offline,
+                "Only the expected read-only tools may be advertised")
+        result = rows[2]["result"]["structuredContent"]
+        require(result["files"] == expected, "MCP did not return the expected bounded fixture record")
+        require(not any(marker in reply.stdout for marker in
+                        (b"private-mount-marker", b"private-note-marker", b"artwork-marker")),
+                "MCP returned private fixture fields")
 
         missing = fixture / "missing.sqlite3"
         failure = launch(missing, input_bytes=b"")

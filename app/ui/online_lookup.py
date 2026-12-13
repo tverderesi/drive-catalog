@@ -1,7 +1,6 @@
 """Search, preview and explicitly approve an online metadata match."""
 import locale
 import os
-import re
 from pathlib import Path
 import tkinter as tk
 from tkinter import ttk, messagebox
@@ -9,7 +8,7 @@ import webbrowser
 from app.application.jobs import BackgroundJob
 from app.domain.metadata import episode_coordinates, lookup_defaults
 from app.infrastructure.connection_credentials import CredentialStoreError
-from app.infrastructure.apple_movies import APPLE_MOVIES, storefront_code
+from app.infrastructure.wikidata_movies import LANGUAGES, WIKIDATA
 from app.ui import dialog_style as ui
 
 
@@ -21,13 +20,14 @@ def open_lookup(parent, service, category, relative, fields, save, get_token, se
               "The provider receives only the search title, year and episode numbers. No file or path is sent.",
               wrap=710).pack(fill="x", pady=(0, 16))
     title, year, season, episode = lookup_defaults(relative, fields, category)
-    provider = tk.StringVar(value='TVmaze' if category == 'TV shows' else APPLE_MOVIES)
+    movie = category == 'Movies & videos'
+    provider = tk.StringVar(value=WIKIDATA if movie else 'TVmaze')
     search_title, search_year = tk.StringVar(value=title), tk.StringVar(value=year)
     season_var, episode_var = tk.StringVar(value=season), tk.StringVar(value=episode)
-    token = tk.StringVar(value=get_token() or os.environ.get('TMDB_READ_TOKEN', ''))
+    token = tk.StringVar(value='' if movie else get_token() or os.environ.get('TMDB_READ_TOKEN', ''))
     input_area = ui.frame(frame)
     input_area.pack(fill='x')
-    term_label = ui.label(input_area, text="Title")
+    term_label = ui.label(input_area, text="Title or Wikidata QID" if movie else "Title")
     term_label.grid(row=0, column=0, sticky="w")
     title_entry = ttk.Entry(input_area, textvariable=search_title, style="Dialog.TEntry")
     title_entry.grid(row=0, column=1, sticky="ew", padx=8)
@@ -35,7 +35,7 @@ def open_lookup(parent, service, category, relative, fields, save, get_token, se
     ui.label(input_area, text='Year').grid(row=0, column=2, sticky='w')
     ttk.Entry(input_area, textvariable=search_year, width=7, style="Dialog.TEntry").grid(row=0, column=3, sticky='w', padx=6)
     ui.label(input_area, text='Provider').grid(row=1, column=0, sticky='w', pady=5)
-    providers = ('TVmaze', 'TMDB') if category == 'TV shows' else (APPLE_MOVIES, 'TMDB')
+    providers = (WIKIDATA,) if movie else ('TVmaze', 'TMDB')
     chooser = ttk.Combobox(input_area, textvariable=provider, values=providers, state='readonly', width=15, style="Dialog.TCombobox")
     chooser.grid(row=1, column=1, sticky='w', padx=6)
     if category == 'TV shows':
@@ -50,13 +50,16 @@ def open_lookup(parent, service, category, relative, fields, save, get_token, se
     ui.label(token_area, text='TMDB Read Access Token').pack(side='left')
     ttk.Entry(token_area, textvariable=token, show='•', style="Dialog.TEntry").pack(side='left', fill='x', expand=True, padx=6)
     ui.button(token_area, text='Get a token…', command=lambda: webbrowser.open('https://www.themoviedb.org/settings/api')).pack(side='right')
-    local_region = re.search(r"[_-]([A-Z]{2})$", locale.getlocale()[0] or "", re.ASCII)
-    storefront = tk.StringVar(value=local_region[1] if local_region else "US")
-    store_area = ui.frame(input_area)
-    store_area.grid(row=2, column=0, columnspan=4, sticky="w", pady=(3, 5))
-    ui.label(store_area, text="Apple store country").pack(side="left")
-    store_entry = ttk.Entry(store_area, textvariable=storefront, width=6, style="Dialog.TEntry")
-    store_entry.pack(side="left", padx=6)
+    local_language = (locale.getlocale()[0] or "").replace("-", "_").split("_", 1)[0].lower()
+    language = tk.StringVar(value=local_language if local_language in LANGUAGES else "en")
+    language_entry = None
+    if movie:
+        language_area = ui.frame(input_area)
+        language_area.grid(row=2, column=0, columnspan=4, sticky="w", pady=(3, 5))
+        ui.label(language_area, text="Wikidata search language (en, pt, es)").pack(side="left")
+        language_entry = ttk.Combobox(language_area, textvariable=language, values=("en", "pt", "es"),
+                                      width=6, state="readonly", style="Dialog.TCombobox")
+        language_entry.pack(side="left", padx=6)
     input_area.columnconfigure(1, weight=1)
     search_button = ui.button(input_area, text="Search online", command=lambda: search(), primary=True)
     search_button.grid(row=0, column=4, rowspan=2, sticky="ne", padx=(10, 0))
@@ -117,19 +120,18 @@ def open_lookup(parent, service, category, relative, fields, save, get_token, se
         selection = results.selection()
         if selection:
             match = items[int(selection[0])]
-            preview_message(f'Selected {"show" if category == "TV shows" else "movie"}: {match.title} ({match.date or "Unknown release date"})\n\n{match.overview or "No synopsis available."}\n\nChoose Preview match to fetch complete details and artwork.')
+            if movie:
+                preview_message(f"Selected movie: {match.title} ({match.date or 'Unknown release date'}) · {match.identifier}\n\n"
+                                "Choose Preview match to verify Wikidata facts. Existing artwork stays.")
+            else:
+                preview_message(f"Selected show: {match.title} ({match.date or 'Unknown release date'})\n\n"
+                                f"{match.overview or 'No synopsis available.'}\n\nChoose Preview match to fetch details and artwork.")
 
     def provider_changed(*_):
         if provider.get() == 'TMDB':
             token_area.grid()
         else:
             token_area.grid_remove()
-        if provider.get() == APPLE_MOVIES:
-            store_area.grid()
-            term_label.configure(text="Title or iTunes ID/link")
-        else:
-            store_area.grid_remove()
-            term_label.configure(text="Title")
         if not active:
             results.delete(*results.get_children())
             items.clear()
@@ -137,7 +139,7 @@ def open_lookup(parent, service, category, relative, fields, save, get_token, se
             preview_message('Enter a title and choose Search.')
             status.set({
                 'TVmaze': 'TVmaze requires no key.',
-                APPLE_MOVIES: 'No key required. For a more reliable match, paste an iTunes movie link or numeric ID.',
+                WIKIDATA: 'No key required. Search a film title or enter its Wikidata QID.',
                 'TMDB': 'TMDB uses a read access token. Enter one here for this session, or save it in Preferences → Connections.',
             }[provider.get()])
 
@@ -147,7 +149,8 @@ def open_lookup(parent, service, category, relative, fields, save, get_token, se
         search_button.configure(state='disabled' if value else 'normal')
         preview_button.configure(state='normal' if not value and results.selection() else 'disabled')
         chooser.configure(state='disabled' if value else 'readonly')
-        store_entry.configure(state='disabled' if value else 'normal')
+        if language_entry is not None:
+            language_entry.configure(state='disabled' if value else 'readonly')
         apply_button.configure(state='normal' if selected_details and not value else 'disabled')
 
     def run(work, done):
@@ -187,13 +190,7 @@ def open_lookup(parent, service, category, relative, fields, save, get_token, se
         if not q or (y and (len(y) != 4 or not y.isdigit())):
             status.set('Enter a title and an optional four-digit release year.')
             return
-        options = {}
-        if p == APPLE_MOVIES:
-            try:
-                options["storefront"] = storefront_code(storefront.get())
-            except ValueError as error:
-                status.set(str(error))
-                return
+        options = {"language": language.get()} if movie else {}
         entered = t
         t = tmdb_token_for(p, entered)
         if t is None:
@@ -213,22 +210,18 @@ def open_lookup(parent, service, category, relative, fields, save, get_token, se
             if matches:
                 results.focus('0')
                 results.focus_set()
-                needs_year_review = p == APPLE_MOVIES and y and not any(
-                    match.date.startswith(y + "-") for match in matches
-                )
-                if needs_year_review:
-                    status.set(f'No Apple release matched {y}. Select a result only if it is the right movie.')
-                    preview_message('Apple found possible matches with a different or unknown release year. '
-                                    'Check the title and release date, then choose Preview match.')
+                if movie:
+                    if y and not any(match.date.startswith(y) for match in matches):
+                        status.set(f'No Wikidata film matched {y}. Check the release year before selecting.')
+                    preview_message('Choose the exact movie, then preview its Wikidata facts before saving.')
                 else:
                     results.selection_set('0')
                     reset_preview()
+            elif movie:
+                status.set('No matching Wikidata films. Try an alternate title, search language, or exact QID.')
+                preview_message('Only film items are shown. A Wikidata QID starts with Q followed by digits.')
             else:
-                if p == APPLE_MOVIES:
-                    status.set('Apple returned no movies. Paste a legacy iTunes movie link or numeric ID.')
-                    preview_message('No Apple title matches. You can use an iTunes movie link ending in /id… instead.')
-                else:
-                    preview_message('No matches found.')
+                preview_message('No matches found.')
         run(lambda: service.search_metadata(p, q, category, y, t, **options), done)
 
     def fetch():
@@ -247,7 +240,7 @@ def open_lookup(parent, service, category, relative, fields, save, get_token, se
         if t is None:
             return
         selected_details = None
-        status.set('Fetching movie details…' if match.provider == APPLE_MOVIES else 'Fetching details and poster…')
+        status.set('Fetching movie details…' if movie else 'Fetching details and poster…')
         def done(value):
             nonlocal selected_details
             if revision != request_revision or results.selection() != (index,):
@@ -265,7 +258,7 @@ def open_lookup(parent, service, category, relative, fields, save, get_token, se
             )
             description += '\n\n' + tags.get('Overview', '')
             preview_message(description, artwork)
-            status.set('Review these details. Apple updates tags only; existing artwork stays.' if match.provider == APPLE_MOVIES
+            status.set('Review these facts. Wikidata updates tags only; existing artwork stays.' if movie
                        else 'Review these details. Save to catalog will update only these tags and optionally the artwork.')
             apply_button.configure(state='normal')
         run(lambda: service.fetch_metadata(match, category, se, ep, t), done)
@@ -291,17 +284,22 @@ def open_lookup(parent, service, category, relative, fields, save, get_token, se
     preview_button.pack(side='right', padx=6)
     credits = ui.frame(frame)
     credits.pack(fill='x', pady=(7, 0))
-    logo_path = Path(__file__).resolve().parents[1] / 'assets' / 'tmdb-logo.png'
-    if logo_path.is_file():
-        credits.image = tk.PhotoImage(master=panel, file=str(logo_path))
-        ui.label(credits, image=credits.image).pack(side='left', padx=(0, 8))
-    ui.label(credits, text='This product uses the TMDB API but is not endorsed or certified by TMDB.\nTVmaze data: CC BY-SA.', wraplength=580).pack(side='left')
-    ui.button(credits, text='TMDB', command=lambda: webbrowser.open('https://www.themoviedb.org')).pack(side='right')
-    ui.button(credits, text='TVmaze', command=lambda: webbrowser.open('https://www.tvmaze.com')).pack(side='right', padx=4)
-    for value in (season_var, episode_var, token):
-        value.trace_add('write', reset_preview)
-    chooser.bind('<<ComboboxSelected>>', provider_changed)
-    storefront.trace_add('write', provider_changed)
+    if movie:
+        ui.button(credits, text="Wikidata · CC0",
+                  command=lambda: webbrowser.open("https://www.wikidata.org")).pack(side="left")
+    else:
+        logo_path = Path(__file__).resolve().parents[1] / 'assets' / 'tmdb-logo.png'
+        if logo_path.is_file():
+            credits.image = tk.PhotoImage(master=panel, file=str(logo_path))
+            ui.label(credits, image=credits.image).pack(side='left', padx=(0, 8))
+        ui.label(credits, text='This product uses the TMDB API but is not endorsed or certified by TMDB.\nTVmaze data: CC BY-SA.', wraplength=580).pack(side='left')
+        ui.button(credits, text='TMDB', command=lambda: webbrowser.open('https://www.themoviedb.org')).pack(side='right')
+        ui.button(credits, text='TVmaze', command=lambda: webbrowser.open('https://www.tvmaze.com')).pack(side='right', padx=4)
+        for value in (season_var, episode_var, token):
+            value.trace_add('write', reset_preview)
+        chooser.bind('<<ComboboxSelected>>', provider_changed)
+    if movie:
+        language.trace_add('write', provider_changed)
     results.bind('<<TreeviewSelect>>', reset_preview)
     def preview_with_enter(_):
         fetch()

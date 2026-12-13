@@ -7,9 +7,9 @@ Trakt client ID and OAuth access token. Saving credentials never contacts a
 provider. An explicit TMDB lookup or Trakt history read can use the saved
 credentials when no session-only credentials are specified.
 
-TVmaze and the whole-show episode lookup do not need an account or key.
+Wikidata movie lookup, TVmaze and the whole-show episode lookup do not need an account or key.
 A [TMDB token](https://developer.themoviedb.org/v4/docs/authentication-application)
-is only needed for TMDB. Trakt is only needed for Trakt watched history.
+is only needed for optional TMDB TV lookups. Trakt is only needed for Trakt watched history.
 
 On macOS and Windows, the application selects the matching operating system
 vault directly. It does not write keys to the catalog, local preferences JSON,

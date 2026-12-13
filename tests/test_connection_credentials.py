@@ -144,7 +144,7 @@ class ConnectionCredentialsTests(unittest.TestCase):
 
         service = SimpleNamespace(search_metadata=search)
         with patch.dict(os.environ, {"TMDB_READ_TOKEN": ""}):
-            lookup = open_lookup(root, service, "Movies & videos", "Fixture.mkv", {},
+            lookup = open_lookup(root, service, "TV shows", "Fixture.S01E01.mkv", {},
                                  lambda *_: None, lambda: "", lambda _: self.fail("Persisted token cached in session"),
                                  saved_credentials=lambda: store.read("tmdb"))
             provider = next(widget for widget in descendants(lookup)

@@ -50,6 +50,12 @@ class OnlineMetadataTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "requested season and episode"):
                 details(tvmaze_match, "TV shows", "3", "2")
 
-    def test_tmdb_movie_lookup(self):
-        response = {'results': [{'id': 42, 'title': 'Test Movie', 'release_date': '2024-01-02', 'overview': 'A movie', 'poster_path': '/poster.jpg'}]}
-        movie = {'id': 42, 'credits': {'crew': [{'job': 'Director', 'name': 'Test Director'}, {'job': 'Writer', 'name': 'Writer'}]}, 'title': 'Test Movie', 'original_title': 'Original title', 'release_date': '2024-01-02', 'genres': [{'name': 'Drama'}], 'overview': 'Synopsis'}
+    def test_tmdb_search_is_tv_only_even_with_a_token(self):
+        response = {"results": [{"id": 42, "name": "Fixture Show", "first_air_date": "2024-01-02"}]}
+        with patch("app.infrastructure.online_metadata._json", return_value=response) as request:
+            with self.assertRaisesRegex(ValueError, "only movie metadata provider"):
+                search("TMDB", "Fixture", "Movies & videos", token="fixture")
+            request.assert_not_called()
+            results = search("TMDB", "Fixture", "TV shows", token="fixture")
+        self.assertEqual(results[0].title, "Fixture Show")
+        self.assertIn("/search/tv?", request.call_args.args[0])
