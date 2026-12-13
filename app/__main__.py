@@ -1,18 +1,18 @@
 """Application composition root: construct storage and UI."""
-import sqlite3
 import sys
-from tempfile import TemporaryDirectory
-from time import monotonic, sleep
-from pathlib import Path
-import tkinter as tk
-from tkinter import messagebox
-from app.infrastructure.database import initialize, open_db
-from contextlib import closing
-from app.ui.window import Catalog
+
 
 def self_test():
     """Verify frozen imports, Tk and catalog construction without opening real data."""
+    from contextlib import closing
+    from pathlib import Path
+    from tempfile import TemporaryDirectory
+    from time import monotonic, sleep
+    import tkinter as tk
+
     from PIL import Image
+    from app.infrastructure.database import initialize, open_db
+    from app.ui.window import Catalog
     import send2trash
     if sys.platform in {"darwin", "win32"}:
         from app.infrastructure.connection_credentials import native_backend
@@ -81,9 +81,24 @@ def self_test():
 
 
 def main():
+    if sys.argv[1:2] == ["--mcp"]:
+        # The macOS bundle can be launched directly by a stdio client. This path
+        # deliberately never imports Tk or opens the GUI's default catalog.
+        from app.mcp_catalog import main as run_mcp
+
+        return run_mcp(sys.argv[2:])
     if '--self-test' in sys.argv:
         self_test()
         return
+
+    from pathlib import Path
+    import sqlite3
+    import tkinter as tk
+    from tkinter import messagebox
+
+    from app.infrastructure.database import initialize
+    from app.ui.window import Catalog
+
     data = Path.home() / ".drive-catalog" / "catalog.sqlite3"
     window = tk.Tk()
     try:
@@ -97,4 +112,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

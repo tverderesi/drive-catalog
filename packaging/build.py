@@ -34,6 +34,8 @@ def main():
         bundle = dist / f'{APP_NAME}.app'
         binary = bundle / 'Contents' / 'MacOS' / APP_NAME
         subprocess.run([str(binary), '--self-test'], check=True, timeout=90)
+        subprocess.run([sys.executable, '-m', 'tests.mcp_bundle_smoke', str(binary), '--mcp'],
+                       cwd=ROOT, check=True, timeout=100)
         archive = dist / f'Drive-Catalog-macOS-{platform.machine()}.zip'
         subprocess.run(['ditto', '-c', '-k', '--keepParent', str(bundle), str(archive)], check=True)
         print(archive)
@@ -42,7 +44,16 @@ def main():
         subprocess.run([str(binary), '--self-test'], check=True, timeout=90)
         archive = dist / 'Drive-Catalog-Windows-x64.exe'
         binary.replace(archive)
+        mcp_name = 'Drive-Catalog-MCP-Windows-x64'
+        subprocess.run([sys.executable, '-m', 'PyInstaller', '--noconfirm', '--clean',
+                        '--onefile', '--console', '--name', mcp_name, '--distpath', str(dist),
+                        '--icon', str(assets / 'drive_catalog.ico'), str(ROOT / 'drive_catalog_mcp.py')],
+                       cwd=ROOT, check=True)
+        companion = dist / f'{mcp_name}.exe'
+        subprocess.run([sys.executable, '-m', 'tests.mcp_bundle_smoke', str(companion)],
+                       cwd=ROOT, check=True, timeout=100)
         print(archive)
+        print(companion)
 
 
 if __name__ == '__main__':

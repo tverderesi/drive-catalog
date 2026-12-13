@@ -72,10 +72,16 @@ jobs:
           name: ${{ matrix.artifact }}
           path: ${{ matrix.path }}
           if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: matrix.runner == 'windows-2025' && needs.release-policy.outputs.mcp == 'true'
+        with:
+          name: Drive-Catalog-MCP-Windows-x64
+          path: dist/Drive-Catalog-MCP-Windows-x64.exe
+          if-no-files-found: error
 
   assemble:
     name: Verify release assets
-    needs: build
+    needs: [build, release-policy]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -87,9 +93,12 @@ jobs:
       - name: Verify asset names and generate checksums
         working-directory: release-assets
         shell: bash
+        env:
+          INCLUDES_MCP: ${{ needs.release-policy.outputs.mcp }}
         run: |
           set -euo pipefail
           assets=(Drive-Catalog-macOS-arm64.zip Drive-Catalog-macOS-x86_64.zip Drive-Catalog-Windows-x64.exe)
+          if [[ "$INCLUDES_MCP" == true ]]; then assets+=(Drive-Catalog-MCP-Windows-x64.exe); fi
           [[ $(find . -type f | wc -l) -eq ${#assets[@]} ]]
           for asset in "${assets[@]}"; do test -s "$asset"; done
           for archive in *.zip; do unzip -tq "$archive"; done
@@ -109,12 +118,22 @@ jobs:
       tag: ${{ steps.plan.outputs.tag }}
       tags_hash: ${{ steps.plan.outputs.tags_hash }}
       source: ${{ steps.plan.outputs.source }}
+      mcp: ${{ steps.layout.outputs.mcp }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.publish_preview)) && 'refs/heads/release' || github.sha }}
           fetch-depth: 0
           persist-credentials: false
+      - name: Check whether the packaged source includes the MCP companion
+        id: layout
+        shell: bash
+        run: |
+          if [[ -f drive_catalog_mcp.py ]]; then
+            echo 'mcp=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'mcp=false' >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
@@ -214,9 +233,11 @@ jobs:
           RELEASE_TAG: ${{ steps.plan.outputs.tag }}
           RELEASE_MODE: ${{ steps.plan.outputs.mode }}
           SOURCE_SHA: ${{ steps.plan.outputs.source }}
+          INCLUDES_MCP: ${{ needs.release-policy.outputs.mcp }}
         run: |
           set -euo pipefail
           binaries=(Drive-Catalog-macOS-arm64.zip Drive-Catalog-macOS-x86_64.zip Drive-Catalog-Windows-x64.exe)
+          if [[ "$INCLUDES_MCP" == true ]]; then binaries+=(Drive-Catalog-MCP-Windows-x64.exe); fi
           assets=("${binaries[@]}" SHA256SUMS.txt)
           [[ "$(find . -type f | wc -l)" -eq "${#assets[@]}" ]]
           for asset in "${assets[@]}"; do test -s "$asset"; done
@@ -249,9 +270,12 @@ jobs:
             --title "Drive Catalog $RELEASE_TAG" \
             --notes "$(
               printf '%s\n' 'Download the tested standalone build for Apple silicon, Intel Mac, or Windows x64.' \
-                'The macOS app is not notarized and the Windows executable is unsigned.' \
-                'Use SHA256SUMS.txt to verify the downloads.' \
-                "Build: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+                'The macOS app is not notarized and the Windows executables are unsigned.' \
+                'Use SHA256SUMS.txt to verify the downloads.'
+              if [[ "$INCLUDES_MCP" == true ]]; then
+                printf '%s\n' 'For an optional local MCP connection, use the macOS app binary with --mcp or the Windows MCP companion.'
+              fi
+              printf '%s\n' "Build: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
             )"
           actual="$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | sort)"
           expected="$(printf '%s\n' "${assets[@]}" | sort)"

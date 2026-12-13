@@ -194,6 +194,13 @@ def main(argv=None):
     parser.add_argument("--catalog", required=True, type=Path, help="Path to the existing Drive Catalog SQLite database.")
     parser.add_argument("--enable-itunes-lookup", action="store_true", help="Allow explicit public movie ID lookups against Apple.")
     args = parser.parse_args(argv)
+    if sys.stdin is None or sys.stdout is None:
+        # A Windows GUI-subsystem executable may have no Python stdio even
+        # when the caller requested pipes. Use the separate console build.
+        if sys.stderr is not None:
+            print("Drive Catalog MCP needs stdin and stdout. On Windows use the MCP companion executable.",
+                  file=sys.stderr)
+        return 1
     try:
         with readonly_catalog(args.catalog):
             pass
