@@ -1,6 +1,6 @@
 # Fetch metadata for all episodes
 
-From a show's episode panel, choose **Fetch metadata for all episodes**.
+From a show's episode panel, choose **Fetch episode metadata**.
 Search by title, explicitly pick the correct TVmaze result, and preview
 matches across the entire catalog. This includes offline drives and ignores the
 current drive and season filters. Only the title you enter and selected

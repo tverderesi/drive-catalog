@@ -45,6 +45,27 @@ class CatalogService:
     def save_online_metadata(self, label, relative, fields, artwork=None):
         return self.repository.update_metadata(label, relative, fields, artwork=artwork, online=True)
 
+    def preview_show_info(self, key, match):
+        from app.domain.manual_media import ShowDetails, ShowInfoPreview, show_identity
+        from app.infrastructure.manual_media import ShowDetailsRepository
+        from app.infrastructure.show_metadata_provider import fetch_tvmaze_show
+
+        key = show_identity(key)
+        previous = ShowDetailsRepository(self.database).get(key)
+        current = previous or ShowDetails()
+        details, cover = fetch_tvmaze_show(match)
+        merged = ShowDetails(details.title, details.year or current.year,
+                             details.genre or current.genre, details.overview or current.overview)
+        return ShowInfoPreview(key, match.identifier, previous, merged, cover)
+
+    def save_show_info(self, preview):
+        from app.domain.manual_media import KEEP
+        from app.infrastructure.manual_media import ShowDetailsRepository
+
+        ShowDetailsRepository(self.database).save(
+            preview.key, preview.details, artwork=preview.cover or KEEP, expected=preview.previous
+        )
+
     def preview_show_episode_metadata(self, key, match):
         from app.domain.show_episode_metadata import plan_updates
         from app.infrastructure.show_episode_catalog import show_catalog_members
