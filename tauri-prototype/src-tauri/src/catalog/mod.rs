@@ -19,3 +19,6 @@ mod tests {
         }
     }
 }
+
+#[cfg(test)]
+mod sqlite_compat;

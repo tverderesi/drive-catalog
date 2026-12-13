@@ -67,3 +67,21 @@ open `/design-system` for a component and state gallery; production excludes it.
 
 - [Catalog behavior and verification](src/features/catalog/README.md)
 - [Design system, ownership and keyboard contract](src/design_system/README.md)
+
+## Tk SQLite compatibility check
+
+The next slice runs a Rust read-only adapter against a fresh SQLite catalog
+created by the existing Tk initializer and metadata repository, not a
+handwritten copy of their schema. It is test-only: the prototype window still
+reads its embedded fixtures and cannot open a user catalog.
+
+From `tauri-prototype/`, choose a nonexistent path in a disposable directory:
+
+    python3 scripts/create-sqlite-compat-fixture.py /tmp/dc-fixture/catalog.sqlite3
+    DRIVE_CATALOG_SQLITE_FIXTURE=/tmp/dc-fixture/catalog.sqlite3 cargo test --manifest-path src-tauri/Cargo.toml
+
+The CSV-like projection stays inside the tests. It returns drive label, size,
+and saved title only. Tests check deterministic bounded pages, invalid bounds,
+mount-root and path exclusion by type, missing database refusal, and unchanged
+bytes. CI requires the generated fixture. Artwork, classification, file access,
+and wiring a real catalog into the window remain separate.

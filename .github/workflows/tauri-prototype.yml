@@ -41,4 +41,8 @@ jobs:
       - run: npm install --global pnpm@10.33.2
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - run: pnpm build
+      - name: Generate a disposable catalog using the Tk schema
+        run: python3 scripts/create-sqlite-compat-fixture.py "$RUNNER_TEMP/tauri-tk-compat/catalog.sqlite3"
       - run: cargo test --manifest-path src-tauri/Cargo.toml
+        env:
+          DRIVE_CATALOG_SQLITE_FIXTURE: ${{ runner.temp }}/tauri-tk-compat/catalog.sqlite3
