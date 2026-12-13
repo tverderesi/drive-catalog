@@ -31,3 +31,14 @@ cover pixels, add disk caching, touch original files, or make network requests.
 `tests.test_cover_scroll_screen` checks both view modes and holds the poster
 worker while changing search results to prove the UI stays responsive. It also
 checks that a completed batch cannot paint a card from an earlier search.
+
+Large cover grids use a continuous scrollbar across all search results. Only
+rows near the viewport have Tk widgets; scrolling away releases those widgets
+and artwork, and returning recreates them from their catalog entries. An open
+show’s episode panel reserves its own height in the scrollable layout. Small
+collections retain their original layout.
+
+`python -m unittest tests.test_deep_cover_scroll -v` checks a synthetic
+2,000-file library on real Tk: scroll to the far end and back, keep the
+physical grid bounded, and use keyboard selection and zoom with an inline
+show panel. It does not read a real library or contact any service.
