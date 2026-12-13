@@ -58,7 +58,7 @@ Choose **Integrations → Trakt watched history** to read watched movies and TV 
 
 ## Downloads / native builds
 
-The [Build native bundles workflow](https://github.com/tverderesi/drive-catalog/actions/workflows/build-bundles.yml) builds and tests standalone apps for Apple Silicon Macs, Intel Macs and 64-bit Windows. Download the standalone bundle for your platform from [GitHub Releases](https://github.com/tverderesi/drive-catalog/releases). For untagged test builds, use the artifact from a successful workflow run. The macOS archive contains `Drive Catalog.app`; extract it before opening. The Windows artifact contains `Drive-Catalog-Windows-x64.exe`. Python, Tk, Pillow and native Trash support are bundled; FFmpeg remains optional and can be installed through the in-app media tools button. These are unsigned development builds, not notarized or signed installers.
+The [Build native bundles workflow](https://github.com/tverderesi/drive-catalog/actions/workflows/build-bundles.yml) builds and tests standalone apps for Apple Silicon Macs, Intel Macs and 64-bit Windows. Download the standalone bundle for your platform from [GitHub Releases](https://github.com/tverderesi/drive-catalog/releases). For untagged test builds, use the artifact from a successful workflow run. The macOS archive contains `Drive Catalog.app`; extract it before opening. The Windows GUI download is still `Drive-Catalog-Windows-x64.exe`; releases advertising packaged MCP also include an optional console-only companion. See the [MCP setup guide](docs/mcp-catalog.md) for both platforms. Python, Tk, Pillow and native Trash support are bundled; FFmpeg remains optional and can be installed through the in-app media tools button. These are unsigned development builds, not notarized or signed installers.
 
 To build locally on macOS or Windows using Python 3.15:
 
@@ -103,7 +103,7 @@ git tag v0.1.1-preview.1
 git push origin v0.1.1-preview.1
 ```
 
-Scheduled or requested previews with new release-worthy commits, explicit version tags, and manual artifact-only runs build and smoke-test the native apps. Release runs publish the three direct downloads and `SHA256SUMS.txt` only after all builds succeed and the full asset set is verified. All releases from this workflow are previews, even when an operator supplies
+Scheduled or requested previews with new release-worthy commits, explicit version tags, and manual artifact-only runs build and smoke-test the native apps. Release runs publish the platform downloads, the MCP companion when provided by the promoted source, and `SHA256SUMS.txt` only after all builds succeed and the full asset set is verified. All releases from this workflow are previews, even when an operator supplies
 a tag without the suffix. The release job refuses existing releases or drafts
 instead of overwriting them. If a run fails after reserving a tag, inspect the
 run's verified artifacts and any existing draft before publishing manually.

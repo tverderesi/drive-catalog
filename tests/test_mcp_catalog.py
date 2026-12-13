@@ -8,6 +8,7 @@ import unittest
 
 from app.infrastructure.database import initialize, open_db
 from app.infrastructure.mcp_catalog import CatalogReadError, readonly_catalog
+from tests.mcp_bundle_smoke import check_mcp_launcher
 
 
 def request(index, method, **params):
@@ -17,6 +18,13 @@ def request(index, method, **params):
 HELLO = request(1, "initialize", protocolVersion="2025-11-25", capabilities={},
                 clientInfo={"name": "fixture", "version": "1"})
 READY = {"jsonrpc": "2.0", "method": "notifications/initialized"}
+
+class MCPBundleEntryTests(unittest.TestCase):
+    def test_source_entry_points_use_stdio_without_tk_or_a_checkout_cwd(self):
+        root = Path(__file__).resolve().parents[1]
+        for entry, flags in (("drive_catalog.py", ["--mcp"]), ("drive_catalog_mcp.py", [])):
+            with self.subTest(entry=entry):
+                check_mcp_launcher([sys.executable, str(root / entry), *flags], timeout=10)
 
 
 class CatalogMCPTests(unittest.TestCase):
