@@ -80,9 +80,15 @@ def search_movies(request_json, title, year, storefront):
     for result in _results(request_json(SEARCH + urlencode(params))):
         if result:
             identifier, fields = result
-            if not year or fields.get("Date", "").startswith(year + "-"):
-                results.setdefault(identifier, fields)
-    return list(results.items())
+            results.setdefault(identifier, fields)
+    candidates = list(results.items())
+    if year:
+        exact = [candidate for candidate in candidates if candidate[1].get("Date", "").startswith(year + "-")]
+        if exact:
+            return exact
+    # A storefront can list a different release year from the catalog entry.
+    # Keep those candidates for explicit review rather than presenting an empty search.
+    return candidates
 
 
 def movie_details(request_json, identifier, storefront):

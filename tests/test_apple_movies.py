@@ -56,6 +56,58 @@ class AppleMovieTests(unittest.TestCase):
         self.assertEqual(params["media"], ["movie"])
         self.assertEqual(parse_qs(urlsplit(lookup[0]).query)["id"], ["42"])
 
+    def test_year_mismatch_keeps_only_film_candidates_without_an_extra_request(self):
+        with patch.object(online_metadata, "_json", return_value={
+            "results": [MOVIE, {**MOVIE, "trackId": 43, "releaseDate": None},
+                        {**MOVIE, "trackId": 44, "kind": "tv-episode"}, MOVIE],
+        }) as request:
+            matches = online_metadata.search(APPLE_MOVIES, "Fixture Film", "Movies & videos", "1999", storefront="BR")
+        self.assertEqual([(match.identifier, match.date) for match in matches], [(42, "2022-01-10"), (43, "")])
+        self.assertEqual(request.call_count, 1)
+
+    def test_real_dialog_requires_explicit_selection_on_apple_year_mismatch(self):
+        try:
+            root = tk.Tk()
+        except tk.TclError:
+            self.skipTest("Apple movie popup fixture needs a Tk display")
+        self.addCleanup(root.destroy)
+        reviewed = []
+        service = CatalogService(None)
+        dialog = open_lookup(root, service, "Movies & videos", "Fixture Film.mkv", {"Date": "1999-01-01"},
+                             lambda tags, art: reviewed.append((tags, art)), lambda: "", lambda _: None)
+        root.update()
+        widgets = list(nodes(dialog))
+        buttons = {w["text"]: w for w in widgets if isinstance(w, ttk.Button)}
+        results = next(w for w in widgets if isinstance(w, ttk.Treeview))
+
+        def until(condition):
+            deadline = time.monotonic() + 2
+            while not condition() and time.monotonic() < deadline:
+                root.update()
+                time.sleep(.01)
+            self.assertTrue(condition())
+
+        with patch.object(online_metadata, "_json", return_value={"results": [MOVIE]}) as request:
+            buttons["Search online"].invoke()
+            until(lambda: bool(results.get_children()))
+            self.assertEqual(request.call_count, 1)
+            self.assertFalse(results.selection())
+            self.assertTrue(buttons["Preview match"].instate(["disabled"]))
+            self.assertTrue(buttons["Save to catalog"].instate(["disabled"]))
+            self.assertTrue(any("No Apple release matched 1999" in str(w.cget("text"))
+                                for w in widgets if isinstance(w, ttk.Label)))
+            results.selection_set(results.get_children()[0])
+            until(lambda: not buttons["Preview match"].instate(["disabled"]))
+            buttons["Preview match"].invoke()
+            until(lambda: not buttons["Save to catalog"].instate(["disabled"]))
+            self.assertEqual(reviewed, [])
+            self.assertEqual(parse_qs(urlsplit(request.call_args.args[0]).query)["id"], ["42"])
+            with patch("app.ui.online_lookup.messagebox.askyesno", return_value=True):
+                buttons["Save to catalog"].invoke()
+        self.assertEqual(reviewed[0][0]["Title"], "Fixture Film")
+        self.assertEqual(reviewed[0][0]["Date"], "2022-01-10")
+        self.assertIsNone(reviewed[0][1])
+
     def test_rejects_wrong_lookup_id_unsafe_links_and_invalid_store(self):
         with patch.object(online_metadata, "_json", return_value={"results": [MOVIE]}) as request:
             with self.assertRaises(ValueError):

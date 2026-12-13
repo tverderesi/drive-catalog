@@ -11,7 +11,9 @@ used as exact references. Available titles differ by storefront. TMDB remains an
 
 The [iTunes Search API](https://performance-partners.apple.com/search-api) receives
 only the entered title and storefront, then the selected Apple ID for preview.
-The optional year filters the returned release dates locally. Drive Catalog
+The optional year prefers exact storefront release dates. If none match, the
+app shows the other candidates with a warning and does not select one for you.
+Drive Catalog
 can save the title, release date, genre, and source link to its own catalog
 only after confirmation. It does not download Apple posters or promotional
 media, or replace existing artwork or original files.
