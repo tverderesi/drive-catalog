@@ -1,4 +1,5 @@
 """Catalog-only metadata editor dialog."""
+from gettext import gettext as _
 import sqlite3
 import tkinter as tk
 from tkinter import ttk, messagebox
@@ -93,8 +94,16 @@ def edit_metadata_batch(parent, count, tv_only, save):
               "Check only the fields to change. A checked blank value clears that field. Original files are not changed.",
               wrap=440).grid(row=0, columnspan=2, sticky="ew", pady=(0, 14))
     frame.columnconfigure(1, weight=1)
+    categories = LIBRARY_CATEGORIES[1:]
+    ui.label(frame, text=_("Media type")).grid(row=1, column=0, sticky="w", padx=(0, 9), pady=3)
+    category = ttk.Combobox(frame, values=(_("Leave unchanged"), *map(_, categories)),
+                            state="readonly", width=36, style="Dialog.TCombobox")
+    category.current(0)
+    category.grid(row=1, column=1, sticky="ew", pady=3)
+    ui.focus_when_ready(panel, category)
     controls = {}
-    for index, field in enumerate((name for name in BULK_TAGS if name != "Show" or tv_only), start=2):
+    fields = (name for name in BULK_TAGS if name != "Category" and (name != "Show" or tv_only))
+    for index, field in enumerate(fields, start=2):
         enabled = tk.BooleanVar()
         value = tk.StringVar()
         entry = ttk.Entry(frame, textvariable=value, state="disabled", width=36, style="Dialog.TEntry")
@@ -103,14 +112,15 @@ def edit_metadata_batch(parent, count, tv_only, save):
                                  style="Dialog.TCheckbutton",
                                  command=lambda e=enabled, w=entry: w.configure(state="normal" if e.get() else "disabled"))
         option.grid(row=index, column=0, sticky="w", padx=(0, 9), pady=3)
-        if index == 2:
-            ui.focus_when_ready(panel, option)
         entry.grid(row=index, column=1, sticky="ew", pady=3)
 
     def commit():
         updates = {name: value.get().strip() for name, (enabled, value) in controls.items() if enabled.get()}
+        category_index = category.current()
+        if category_index > 0:
+            updates["Category"] = categories[category_index - 1]
         if not updates:
-            messagebox.showinfo("Nothing selected", "Check a field to edit.", parent=panel)
+            messagebox.showinfo("Nothing selected", _("Choose a media type or check a field to edit."), parent=panel)
             return
         try:
             save(updates)

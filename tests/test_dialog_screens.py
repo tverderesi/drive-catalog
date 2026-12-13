@@ -86,6 +86,17 @@ class TestDialogScreens(unittest.TestCase):
         button(panel, "Save to 4 files").invoke()
         self.assertEqual(saved[1], {"Genre": "Drama"})
 
+    def test_bulk_file_info_can_set_media_type_without_touching_other_fields(self):
+        saved = []
+        panel = edit_metadata_batch(self.root, 2, False, saved.append)
+        self.show(panel, "batch-media-type")
+        category = next(w for w in descendants(panel) if isinstance(w, ttk.Combobox))
+        self.assertEqual(category.get(), "Leave unchanged")
+        self.assertEqual(category.cget("state"), "readonly")
+        category.current(category.cget("values").index("TV shows"))
+        button(panel, "Save to 2 files").invoke()
+        self.assertEqual(saved, [{"Category": "TV shows"}])
+
     def test_rename_preview_returns_proposed_name_and_confirm_can_cancel(self):
         def enter_name():
             panel = self.root.grab_current()
