@@ -560,7 +560,7 @@ class Catalog:
             if row:
                 y = (self.show_inspector.winfo_y() + table.winfo_rooty()
                      - self.show_inspector.winfo_rooty() + row[1])
-                self.grid_view.reveal_range(y, y + row[3])
+                self.grid_view.reveal_episode_range(y, row[3])
 
     def render_selected_file(self):
         show = self.active_show()
