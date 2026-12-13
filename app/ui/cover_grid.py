@@ -14,6 +14,8 @@ from app.ui.trackpad_zoom import attach_trackpad_zoom
 
 ARTWORK_BATCH_SIZE = 24
 TILE_BATCH_SIZE = 24
+# Keep even a single-column, fully zoomed small grid under X11's drawable limit.
+VIRTUAL_THRESHOLD = 84
 GENERATED_ART_BATCH = 4
 OVERSCAN = 220
 ART_SIZE = (122, 168)
@@ -93,6 +95,10 @@ class CoverGrid(ttk.Frame):
             for state in ("Poster", "ActivePoster"):
                 style.configure(f"{state}.{variant}.TLabel", font=face)
         self.loaded_count = 0
+        self.window_rows = None
+        self.window_height_rows = 0
+        self.window_first = 0
+        self.window_y = 2
         self.scroll_job = None
         self.poster_worker = None
         self.poster_future = None
@@ -133,7 +139,7 @@ class CoverGrid(ttk.Frame):
         self.canvas.configure(yscrollcommand=scroll_position, yscrollincrement=22)
         self.cards = ttk.Frame(self.canvas, style="Gallery.TFrame", padding=(6, 4))
         self.cards_window = self.canvas.create_window(0, 0, window=self.cards, anchor="nw")
-        self.cards.bind("<Configure>", lambda _: self.canvas.configure(scrollregion=self.canvas.bbox("all")))
+        self.cards.bind("<Configure>", self.configure_cards)
         self.canvas.bind("<Configure>", self.resize)
         self.bind("<Map>", lambda _: self.queue_scroll_work())
         self.bind("<Destroy>", self.cancel_scroll_work)
@@ -220,7 +226,11 @@ class CoverGrid(ttk.Frame):
         level = max(0, min(level, len(ZOOM_LEVELS) - 1))
         if level == self.zoom_level:
             return "break"
-        row = self.cover_row_at(self.canvas.canvasy(0))
+        top = self.canvas.canvasy(0)
+        episode = self.episode_row()
+        panel_y = self.logical_row_y(episode) - self.panel_height() if self.virtual and episode is not None else None
+        panel_visible = panel_y is not None and panel_y < top + self.canvas.winfo_height() and top < panel_y + self.panel_height()
+        row = self.cover_row_at(top)
         anchor = min(max(self.loaded_count - 1, 0), row * self.columns)
         self.zoom_level = level
         scale = ZOOM_LEVELS[level]
@@ -245,7 +255,12 @@ class CoverGrid(ttk.Frame):
         self.images.clear()
         self.layout(max(1, self.canvas.winfo_width() - 8), force=True)
         self.update_idletasks()
-        if self.loaded_count:
+        if self.virtual:
+            self.canvas.yview_moveto(self.logical_row_y(anchor // self.columns) / self.scroll_height())
+            if panel_visible:
+                panel_y = self.logical_row_y(self.episode_row()) - self.panel_height()
+                self.reveal_range(panel_y, panel_y + min(130, self.panel_height()))
+        elif self.loaded_count:
             key = self.item_key(self.covers[anchor])
             tile_y = self.tiles[key][0].winfo_y()
             self.canvas.yview_moveto(tile_y / max(1, self.cards.winfo_height()))
@@ -288,18 +303,22 @@ class CoverGrid(ttk.Frame):
         self.reset_posters()
         self.images.clear()
         self.indices = {self.item_key(cover): index for index, cover in enumerate(self.covers)}
-        self.loaded_count = 0
+        self.loaded_count = len(self.covers) if self.virtual else 0
+        self.clear_window_rows()
+        if self.virtual:
+            self.canvas.yview_moveto(0)
         self.layout(max(1, self.canvas.winfo_width() - 8), force=True)
         self.precise_remainder = 0
         self.canvas.yview_moveto(0)
         if self.covers:
-            self.append_tiles()
+            if not self.virtual:
+                self.append_tiles()
             self.empty_label = None
         else:
             self.empty_label = ttk.Label(self.cards, text="Try another search or category.",
                                          style="PosterFooter.TLabel")
             self.empty_label.grid(padx=10, pady=14, sticky="w")
-        self.select(previous if previous in self.tiles else None)
+        self.select(previous if previous in self.indices and (self.virtual or previous in self.tiles) else None)
         self.queue_scroll_work()
 
     @staticmethod
@@ -315,7 +334,8 @@ class CoverGrid(ttk.Frame):
         self.scroll_job = self.poster_poll = None
         self.reset_posters()
         if self.poster_worker is not None:
-            self.poster_worker.shutdown(wait=False, cancel_futures=True)
+            # Finish at most one four-poster batch before Tcl is destroyed.
+            self.poster_worker.shutdown(wait=True, cancel_futures=True)
 
     def reset_posters(self):
         self.poster_epoch += 1
@@ -362,6 +382,10 @@ class CoverGrid(ttk.Frame):
             return
         top = self.canvas.canvasy(0)
         bottom = top + self.canvas.winfo_height()
+        if self.virtual:
+            self.render_window(top, bottom)
+            self.refresh_visible_art(top, bottom)
+            return
         height = self.cards.winfo_height()
         if self.loaded_count < len(self.covers) and bottom + OVERSCAN >= height:
             self.append_tiles()
@@ -374,8 +398,15 @@ class CoverGrid(ttk.Frame):
         self.select(key)
         self.update_idletasks()
         panel = self.episode_panel
-        if panel is not None and panel.winfo_ismapped():
-            # Bring the header and first episode into view without jumping to a new page.
+        if self.virtual and panel is not None:
+            # Reveal the episode header in logical canvas coordinates. X11
+            # window coordinates cannot represent a placement this deep.
+            panel_y = self.logical_row_y(self.episode_row()) - self.panel_height()
+            self.reveal_range(panel_y, panel_y + min(130, self.panel_height()))
+            top = self.canvas.canvasy(0)
+            self.render_window(top, top + self.canvas.winfo_height())
+            self.update_idletasks()
+        elif panel is not None and panel.winfo_ismapped():
             self.reveal_range(panel.winfo_y(), panel.winfo_y() + min(130, panel.winfo_height()))
         if focus:
             self.on_show_enter()
@@ -416,14 +447,17 @@ class CoverGrid(ttk.Frame):
         start = self.loaded_count
         stop = min(len(self.covers), start + TILE_BATCH_SIZE)
         for index in range(start, stop):
-            cover = self.covers[index]
-            grouped = isinstance(cover, ShowGroup)
-            item = self.item_key(cover)
-            fallback = self.placeholders.get("TV shows" if grouped else cover.category, self.placeholder)
-            self.make_tile(cover, grouped, item, fallback)
-            self.place_tile(index, self.tiles[item][0])
-            self.paint_tile(item, item == self.selected_item)
+            self.add_tile(index)
         self.loaded_count = stop
+
+    def add_tile(self, index):
+        cover = self.covers[index]
+        grouped = isinstance(cover, ShowGroup)
+        item = self.item_key(cover)
+        fallback = self.placeholders.get("TV shows" if grouped else cover.category, self.placeholder)
+        self.make_tile(cover, grouped, item, fallback)
+        self.place_tile(index, self.tiles[item][0])
+        self.paint_tile(item, item == self.selected_item)
 
     def make_tile(self, cover, grouped, item, fallback):
         if grouped:
@@ -467,7 +501,7 @@ class CoverGrid(ttk.Frame):
             button.bind("<Double-1>", open_action)
         button.bind("<Return>", open_action)
         button.bind("<Escape>", lambda _: self.back())
-        button.bind("<FocusIn>", lambda _, control=button: self.reveal(control))
+        button.bind("<FocusIn>", lambda event: self.reveal(event.widget))
         for sequence, shift in (("<Left>", -1), ("<Right>", 1), ("<Up>", "up"), ("<Down>", "down")):
             button.bind(sequence, lambda _, item=item, shift=shift: self.move_focus(item, shift))
         button.bind("<Shift-F10>", lambda event, cover=cover: self.context_menu(event, cover, keyboard=True))
@@ -487,8 +521,8 @@ class CoverGrid(ttk.Frame):
         stop = min(self.loaded_count, (last_row + 1) * self.columns)
         for cover in self.covers[start:stop]:
             item = self.item_key(cover)
-            tile = self.tiles[item][0]
-            if tile.winfo_height() > 1:
+            tile = self.tiles.get(item)
+            if tile and (self.virtual or tile[0].winfo_height() > 1):
                 near_items.add(item)
                 if item not in self.images:
                     pending.append(cover)
@@ -543,10 +577,15 @@ class CoverGrid(ttk.Frame):
             shift = self.columns if shift == "down" else -self.columns
         target = self.indices[item] + shift
         if 0 <= target < len(self.covers):
-            if target >= self.loaded_count:
+            target_item = self.item_key(self.covers[target])
+            if self.virtual and target_item not in self.buttons:
+                y = self.logical_row_y(target // self.columns)
+                self.reveal_range(y, y + self.row_height())
+                self.render_window(self.canvas.canvasy(0), self.canvas.canvasy(0) + self.canvas.winfo_height())
+                self.update_idletasks()
+            elif target >= self.loaded_count:
                 self.append_tiles()
                 self.update_idletasks()
-            target_item = self.item_key(self.covers[target])
             self.buttons[target_item].focus_set()
             self.reveal(self.buttons[target_item])
             self.select(target_item)
@@ -575,11 +614,23 @@ class CoverGrid(ttk.Frame):
         return "break"
 
     def reveal(self, button):
+        if self.virtual:
+            # Resolve the logical row from the focused widget, not its X11 position.
+            key = next((item for item, candidate in self.buttons.items() if candidate is button), None)
+            if key is not None:
+                y0 = self.logical_row_y(self.indices[key] // self.columns)
+                self.reveal_range(y0, y0 + self.row_height())
+            return
         y0 = button.master.winfo_y()
         self.reveal_range(y0, y0 + button.master.winfo_height())
 
+    def reveal_episode_range(self, panel_y, height):
+        """Reveal an episode row measured in the physical grid window."""
+        y0 = panel_y + (self.window_y if self.virtual else 0)
+        self.reveal_range(y0, y0 + height)
+
     def reveal_range(self, y0, y1):
-        height = self.cards.winfo_height()
+        height = self.scroll_height() if self.virtual else self.cards.winfo_height()
         top = self.canvas.canvasy(0)
         bottom = top + self.canvas.winfo_height()
         if height > 1 and y0 < top:
@@ -590,7 +641,7 @@ class CoverGrid(ttk.Frame):
     def resize(self, event):
         width = max(1, event.width - 8)
         self.canvas.itemconfigure(self.cards_window, width=width)
-        self.canvas.coords(self.cards_window, -2, 2)
+        self.canvas.coords(self.cards_window, -2, self.window_y if self.virtual else 2)
         self.layout(width)
         self.queue_scroll_work()
 
@@ -602,8 +653,91 @@ class CoverGrid(ttk.Frame):
         for index in range(max(columns, self.columns)):
             self.cards.columnconfigure(index, weight=int(index < columns), uniform="covers")
         self.columns = columns
+        if self.virtual:
+            top = self.canvas.canvasy(0)
+            self.render_window(top, top + self.canvas.winfo_height(), force=True)
+            return
+        if self.window_y != 2:
+            self.window_y = 2
+            self.canvas.coords(self.cards_window, -2, self.window_y)
         for item, (tile, *_) in self.tiles.items():
             self.place_tile(self.indices[item], tile)
+        self.place_episode_panel()
+
+    @property
+    def virtual(self):
+        return len(self.covers) > VIRTUAL_THRESHOLD
+
+    def configure_cards(self, _=None):
+        if self.virtual:
+            self.queue_scroll_work()  # Tk may have recalculated the episode panel's height.
+        else:
+            bounds = self.canvas.bbox("all")
+            if bounds:
+                self.canvas.configure(scrollregion=bounds)
+
+    def row_count(self):
+        return (len(self.covers) + self.columns - 1) // self.columns
+
+    def row_height(self):
+        # Allow a title and two subtitle lines at this zoom. Small collections
+        # retain their original variable-height rows; the virtual range is fixed.
+        return self.art_size[1] + 46 + self.caption_fonts["Title"].metrics("linespace") + 2 * self.caption_fonts["Hint"].metrics("linespace")
+
+    def panel_height(self):
+        return self.episode_panel.winfo_reqheight() + 18 if self.episode_row() is not None and self.episode_panel is not None else 0
+
+    def logical_row_y(self, row):
+        episode = self.episode_row()
+        return 6 + row * self.row_height() + (self.panel_height() if episode is not None and row >= episode else 0)
+
+    def scroll_height(self):
+        return self.logical_row_y(self.row_count()) + 4
+
+    def clear_window_rows(self):
+        for row in range(self.window_height_rows):
+            self.cards.rowconfigure(row, minsize=0)
+        self.window_height_rows = 0
+        self.window_rows = None
+
+    def render_window(self, top, bottom, force=False):
+        stride = self.row_height()
+        episode = self.episode_row()
+        panel_height = self.panel_height()
+        panel_y = 6 + episode * stride if episode is not None else 0
+        first = self.cover_row_at(top - OVERSCAN)
+        last = self.cover_row_at(bottom + OVERSCAN)
+        inline = (episode is not None and first < episode and
+                  bottom + OVERSCAN >= panel_y and top - OVERSCAN < panel_y + panel_height)
+        layout = (first, last, inline, episode, panel_height)
+        if not force and self.window_rows == layout:
+            return
+        self.clear_window_rows()
+        self.window_rows = layout
+        self.window_first = first
+        self.window_y = self.logical_row_y(first) - 4
+        self.canvas.coords(self.cards_window, -2, self.window_y)
+        self.canvas.configure(scrollregion=(-2, 0, max(1, self.canvas.winfo_width() - 8), self.scroll_height()))
+
+        start = first * self.columns
+        end = min(len(self.covers), (last + 1) * self.columns)
+        visible = {self.item_key(cover) for cover in self.covers[start:end]}
+        for item in self.tiles.keys() - visible:
+            self.tiles.pop(item)[0].destroy()
+            self.buttons.pop(item)
+            self.images.pop(item, None)
+            self.poster_pending.pop(item, None)
+
+        self.window_height_rows = last - first + 1 + inline
+        for row in range(self.window_height_rows):
+            height = panel_height if inline and row == episode - first else stride
+            self.cards.rowconfigure(row, minsize=height)
+        for index in range(start, end):
+            item = self.item_key(self.covers[index])
+            if item in self.tiles:
+                self.place_tile(index, self.tiles[item][0])
+            else:
+                self.add_tile(index)
         self.place_episode_panel()
 
     def episode_row(self):
@@ -613,6 +747,13 @@ class CoverGrid(ttk.Frame):
         return None
 
     def cover_row_at(self, y):
+        if self.virtual:
+            pixel = max(0, y - 6)
+            episode = self.episode_row()
+            stride = self.row_height()
+            if episode is not None and pixel >= episode * stride:
+                pixel = max(episode * stride - 1, pixel - self.panel_height())
+            return min(self.row_count() - 1, int(pixel // stride))
         row = max(0, self.cards.grid_location(10, max(0, int(y)))[1])
         episode_row = self.episode_row()
         return row - 1 if episode_row is not None and row >= episode_row else row
@@ -621,9 +762,11 @@ class CoverGrid(ttk.Frame):
         if self.episode_panel is None:
             return
         row = self.episode_row()
-        if row is None:
+        if row is None or (self.virtual and (not self.window_rows or not self.window_rows[2])):
             self.episode_panel.grid_remove()
         else:
+            if self.virtual:
+                row -= self.window_first
             self.episode_panel.grid(row=row, column=0, columnspan=self.columns,
                                     padx=(1, 4), pady=(7, 11), sticky="ew")
 
@@ -631,8 +774,10 @@ class CoverGrid(ttk.Frame):
         column = index % self.columns
         row = index // self.columns
         episode_row = self.episode_row()
-        if episode_row is not None and row >= episode_row:
+        if episode_row is not None and row >= episode_row and (not self.virtual or self.window_rows[2]):
             row += 1
+        if self.virtual:
+            row -= self.window_first
         tile.grid(row=row, column=column,
                   padx=(1, 5) if self.columns == 4 and column == 0 else (2, 4),
                   pady=3, sticky="n")
