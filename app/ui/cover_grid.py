@@ -1,4 +1,5 @@
 """Sortable continuous gallery. Fetch artwork only around the viewport."""
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from io import BytesIO
 import struct
@@ -13,6 +14,7 @@ from app.ui.trackpad_zoom import attach_trackpad_zoom
 
 ARTWORK_BATCH_SIZE = 24
 TILE_BATCH_SIZE = 24
+GENERATED_ART_BATCH = 4
 OVERSCAN = 220
 ART_SIZE = (122, 168)
 ZOOM_LEVELS = (.75, .875, 1.0, 1.125, 1.25, 1.5)
@@ -52,6 +54,17 @@ def render_cover(master, blob, *, poster=False, size=ART_SIZE):
         return None
 
 
+def generate_batch(requests, size):
+    """Compute PNGs without accessing Tk or the catalog."""
+    result = []
+    for item, identity in requests:
+        try:
+            result.append((item, generated_poster(identity, size)))
+        except (OSError, ValueError):
+            result.append((item, None))
+    return result
+
+
 class CoverGrid(ttk.Frame):
     def __init__(self, parent, header, artwork, on_select, on_open, on_menu, on_show_enter, show_details, on_show_edit):
         super().__init__(parent, style="Gallery.TFrame")
@@ -81,6 +94,11 @@ class CoverGrid(ttk.Frame):
                 style.configure(f"{state}.{variant}.TLabel", font=face)
         self.loaded_count = 0
         self.scroll_job = None
+        self.poster_worker = None
+        self.poster_future = None
+        self.poster_poll = None
+        self.poster_epoch = 0
+        self.poster_pending = {}
         self.selected_item = None
         self.episode_panel = None
         self.buttons = {}
@@ -223,6 +241,7 @@ class CoverGrid(ttk.Frame):
                 subtitle.configure(text=self.truncate(cover.director if drive is not None else cover.drive))
             if drive is not None:
                 drive.configure(text=self.truncate(cover.drive))
+        self.reset_posters()
         self.images.clear()
         self.layout(max(1, self.canvas.winfo_width() - 8), force=True)
         self.update_idletasks()
@@ -266,6 +285,7 @@ class CoverGrid(ttk.Frame):
             self.episode_panel.grid_remove()
         self.buttons.clear()
         self.tiles.clear()
+        self.reset_posters()
         self.images.clear()
         self.indices = {self.item_key(cover): index for index, cover in enumerate(self.covers)}
         self.loaded_count = 0
@@ -287,9 +307,50 @@ class CoverGrid(ttk.Frame):
         return ("show", cover.key) if isinstance(cover, ShowGroup) else cover.item
 
     def cancel_scroll_work(self, event):
-        if event.widget is self and self.scroll_job is not None:
-            self.after_cancel(self.scroll_job)
-            self.scroll_job = None
+        if event.widget is not self:
+            return
+        for job in (self.scroll_job, self.poster_poll):
+            if job is not None:
+                self.after_cancel(job)
+        self.scroll_job = self.poster_poll = None
+        self.reset_posters()
+        if self.poster_worker is not None:
+            self.poster_worker.shutdown(wait=False, cancel_futures=True)
+
+    def reset_posters(self):
+        self.poster_epoch += 1
+        self.poster_pending.clear()
+
+    def queue_posters(self):
+        if self.poster_future is not None or not self.poster_pending:
+            return
+        if self.poster_worker is None:
+            self.poster_worker = ThreadPoolExecutor(max_workers=1, thread_name_prefix="catalog-poster")
+        requests = []
+        for _ in range(min(GENERATED_ART_BATCH, len(self.poster_pending))):
+            item = next(iter(self.poster_pending))
+            requests.append((item, self.poster_pending.pop(item)))
+        self.poster_future = (self.poster_epoch, self.poster_worker.submit(generate_batch, requests, self.art_size))
+        self.poster_poll = self.after(8, self.finish_posters)
+
+    def finish_posters(self):
+        self.poster_poll = None
+        epoch, future = self.poster_future
+        if not future.done():
+            self.poster_poll = self.after(8, self.finish_posters)
+            return
+        self.poster_future = None
+        for item, data in future.result():
+            if epoch != self.poster_epoch or not data or item not in self.images:
+                continue
+            try:
+                image = tk.PhotoImage(master=self, data=data, format="png")
+            except tk.TclError:
+                continue
+            self.poster_pending.pop(item, None)
+            self.images[item] = image
+            self.buttons[item].configure(image=image)
+        self.queue_posters()
 
     def queue_scroll_work(self):
         if self.scroll_job is None:
@@ -436,6 +497,7 @@ class CoverGrid(ttk.Frame):
             category = "TV shows" if isinstance(cover, ShowGroup) else cover.category
             self.buttons[item].configure(image=self.placeholders.get(category, self.placeholder))
             del self.images[item]
+            self.poster_pending.pop(item, None)
         for start in range(0, len(pending), ARTWORK_BATCH_SIZE):
             self.load_artwork(pending[start:start + ARTWORK_BATCH_SIZE])
 
@@ -461,11 +523,10 @@ class CoverGrid(ttk.Frame):
                 image = tile
             if image is None and self.generated_covers:
                 identity = f"show:{cover.key}" if grouped else f"file:{cover.drive}\0{cover.path}"
-                data = generated_poster(identity, self.art_size)
-                if data is not None:
-                    image = tk.PhotoImage(master=self, data=data, format="png")
+                self.poster_pending[item] = identity
             self.images[item] = image or self.placeholders.get(category, self.placeholder)
             self.buttons[item].configure(image=self.images[item])
+        self.queue_posters()
 
     def title_text(self, cover):
         budget = round(20 * ZOOM_LEVELS[self.zoom_level])

@@ -766,23 +766,24 @@ class Catalog:
         table.entries.clear()
         category = self.category.get()
         extra_cols = CATEGORY_COLUMNS.get(category, []) if not reviewing else []
-        columns = table.base_columns + extra_cols
-        names = tuple(name for name, _ in columns)
-        table.configure(displaycolumns="#all")
-        table.configure(columns=names)
-        for name, width in columns:
-            title = 'TV show' if name == 'Show' else ('Release date' if name == 'Date' else name)
-            table.heading(name, text=title, command=lambda column=name: self.sort_table(table, column))
-            table.column(name, width=min(width, 300) if extra_cols and name == 'Path on drive' else width, stretch=name == 'Path on drive')
-        display_cols = list(names)
-        if extra_cols:
-            keys = [name for name, _ in extra_cols]
-            display_cols = [name for name in display_cols if name not in keys]
-            insert_at = display_cols.index('Path on drive')
-            display_cols[insert_at:insert_at] = keys
-        table.configure(displaycolumns=display_cols)
-        rows = self.repository.search(search, drive, category, reviewing=reviewing, organized=organized)
         showing_covers = not reviewing and not organized and self.inventory_view.get() == "Covers"
+        columns = table.base_columns + extra_cols
+        if not showing_covers:
+            names = tuple(name for name, _ in columns)
+            table.configure(displaycolumns="#all")
+            table.configure(columns=names)
+            for name, width in columns:
+                title = 'TV show' if name == 'Show' else ('Release date' if name == 'Date' else name)
+                table.heading(name, text=title, command=lambda column=name: self.sort_table(table, column))
+                table.column(name, width=min(width, 300) if extra_cols and name == 'Path on drive' else width, stretch=name == 'Path on drive')
+            display_cols = list(names)
+            if extra_cols:
+                keys = [name for name, _ in extra_cols]
+                display_cols = [name for name in display_cols if name not in keys]
+                insert_at = display_cols.index('Path on drive')
+                display_cols[insert_at:insert_at] = keys
+            table.configure(displaycolumns=display_cols)
+        rows = self.repository.search(search, drive, category, reviewing=reviewing, organized=organized)
         covers = []
         for position, row in enumerate(rows[:2000]):
             entry = (row["drive"], row["path"], content_type(row["path"], row["root"], row["fields"]),
@@ -797,11 +798,14 @@ class Catalog:
                     else:
                         hint = "Review for removal"
                 values = (key, entry[0], entry[1], entry[3], entry[4], hint)
-            if extra_cols or showing_covers:
+            if showing_covers or extra_cols:
                 tags = visible_metadata(row['path'], json.loads(row['fields']) if row['fields'] else {}, entry[2])
-                if extra_cols:
+                if extra_cols and not showing_covers:
                     values = (*values, *(tags.get(name, '') for name, _ in extra_cols))
-            item = table.insert("", "end", values=values, tags=("stripe",) if position % 2 else ())
+            # Covers and the inline episode inspector need entry IDs, not a hidden Tk row.
+            item = f"cover-{position}" if showing_covers else table.insert(
+                "", "end", values=values, tags=("stripe",) if position % 2 else ()
+            )
             table.entries[item] = entry
             if showing_covers:
                 title = tags.get("Title") or Path(entry[1]).stem
