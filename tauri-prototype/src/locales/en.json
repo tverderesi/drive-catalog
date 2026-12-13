@@ -1,6 +1,11 @@
 {
   "allFilter": "All media",
   "appTitle": "Drive Catalog",
+  "close": "Close",
+  "commandDescription": "Search and run a catalog command.",
+  "commandEmpty": "No matching commands.",
+  "commandSearch": "Search commands",
+  "commands": "Command palette",
   "covers": "Cover grid",
   "creator": "Creator",
   "drive": "Drive",

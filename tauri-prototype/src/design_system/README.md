@@ -1,0 +1,53 @@
+# Drive Catalog design system
+
+The design system belongs to the desktop application, not the catalog feature.
+It is safe to render without the local catalog, Rust bridge, account data, or
+providers. The direction is the approved iTunes-style sketch: light window
+chrome, quiet blue selection, and readable controls that do not compete with
+the cover art. It is a starting system, not a visual-parity claim.
+
+- **Foundations**: `theme.css` owns semantic surface, text, border, accent, focus,
+  radius and motion tokens. Tailwind's spacing scale supplies layout rhythm
+  (4 px base) and typographic utilities; the app uses the system font. Add a
+  semantic token before putting recurring colors or radii in features.
+- **Primitives**: vendored shadcn/ui Button, Badge, Card, Input, Label and Native
+  Select. Keep focus visible for keyboard use; include text or an accessible
+  name for interactive controls. Use the native select for simple lists.
+- **Composition**: feature-level CSS owns cover geometry and gallery layout.
+  The design system cannot import a feature or transport adapter. Primitive
+  APIs carry presentation variants, never scanning or catalog state.
+- **Review**: dev-only `/design-system` shows tokens and control states.
+  Verify keyboard focus and disabled behavior there, and use the catalog
+  browser test to protect feature composition and language switching.
+- **License and source**: New York v4 from the official shadcn registry; the
+  [license](../../licenses/shadcn-ui.txt) travels with the vendor files.
+
+Follow up with a screenshot baseline from the approved sketch and native
+WebView review before treating these tokens as final.
+
+Complex primitives include Modal Dialog, Tabs and Dropdown Menu using Radix's
+built-in focus handling, plus a searchable Command Palette using cmdk. Keep
+command registration and side effects at the feature boundary. The palette owns
+shortcut detection, command filtering, initial focus, Escape, and restoring
+focus; the caller speaks catalog language and supplies the callbacks.
+
+For a visual grid of buttons, KeyboardGrid adds arrows and Home/End while
+preserving the semantic list, ordinary Tab navigation, and native button
+activation. Focus movement does not activate a card.
+
+## Read this first: testable contract
+
+| State | Event | Result |
+| --- | --- | --- |
+| Palette closed | Platform command shortcut or launcher activation | Modal opens and focuses its input |
+| Palette open | Typing, arrows, Enter | Filter, move selection, or run one caller-supplied action after closing |
+| Palette open | Escape or Close | Dismiss without an action; restore focus to the previous control |
+| Modal / menu open | Escape | Restore the owning trigger; never write feature state |
+| Tabs or cover grid focused | Arrow key | Move through the control using the appropriate keyboard behavior |
+
+Invariants: no app bridge or feature dependencies in this folder; visible
+keyboard focus; controls have accessible names; palette registration is
+injected and cannot do work on its own. The contrast test covers semantic
+foreground and focus tokens. Playwright checks initial focus, Escape, choice
+activation, tabs, menus, and the reusable controls. These are targeted checks,
+not a full accessibility audit or evidence of a native desktop launch.

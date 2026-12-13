@@ -31,6 +31,9 @@ for (const path of inspect(root)) {
       assert.ok(to[2] === layer || layers[layer]?.includes(to[2]!), from.join('/') + ' -> ' + to.join('/'))
     }
     if (from[0] === 'shared') assert.notEqual(to[0], 'features')
+    if (from[0] === 'design_system') {
+      assert.equal(to[0], 'design_system', 'The design system cannot import feature or transport code')
+    }
   }
 }
 const checked = new Set<string>()

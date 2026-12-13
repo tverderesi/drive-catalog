@@ -1,0 +1,41 @@
+# Catalog feature: fixture browsing
+
+## Read this first
+
+The user opens the desktop prototype (or the browser fixture) and can find and
+inspect example media without mounting a drive. This slice does not scan,
+modify, or connect to a real catalog. No paths or credentials cross the bridge.
+
+| Boundary | Owner | Contract |
+| --- | --- | --- |
+| App entry → route → page | Composition | Mount the catalog provider and view |
+| Fixture transport → service → entity | Shared transport and catalog service | Parse the bounded response before rendering |
+| Search, sorting, media kind and selection | Catalog hook | Derive visible items from the same read-only inventory |
+| UI controls and keyboard actions | Catalog component and design-system primitives | Pass catalog callbacks to generic controls; no bridge calls in the UI |
+| Desktop command | Rust command adapter | Return only embedded fictional entries; accept no parameters |
+
+## Behavior and invariants
+
+1. Loading resolves to validated results or an error with Retry. A malformed
+   response cannot become UI state.
+2. Search, filter, and sort project the catalog without changing its entries.
+   An inspected item hidden by a filter also disappears from the inspector.
+3. Arrow/Home/End move focus within covers without opening one. Enter activates
+   the focused card. The command palette can focus search or change filter/sort;
+   its generic input and focus behavior belong to the design system.
+4. Local catalog metadata and media are never touched. Titles from fixture data
+   remain authored content when the interface language changes.
+
+## Verification
+
+- `pnpm test`: malformed or duplicate entities; sorting and search without
+  mutation. Design-system contrast is independently tested.
+- `pnpm test:e2e`: the real React entry with browser fixtures, search/filter,
+  grid navigation and selection, language switching, and keyboard command flow.
+- `cargo test --manifest-path src-tauri/Cargo.toml`: embedded Rust fixture
+  contract. Browser tests do not prove a native WebView launch or a production
+  database read.
+
+Next safe slice: characterize SQLite reads from disposable catalogs before a
+bounded read-only adapter. Keep write paths, real libraries, releases, and
+migration out of this slice.

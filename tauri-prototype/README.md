@@ -51,3 +51,19 @@ window/menu behavior and large-catalog scrolling before drawing conclusions.
 Next: characterize the Tk SQLite read contract with disposable copies and port
 bounded read-only listing, then measure grid behavior on the same large fixture
 before adding writing, scans or integrating external services.
+
+## UI primitives
+
+The feature components use the vendored [shadcn/ui](https://ui.shadcn.com/)
+New York v4 Button, Badge, Card, Input, Label, and Native Select under
+`src/design_system/ui`. Their MIT notice is included in `licenses/shadcn-ui.txt`.
+Tailwind tokens map them to the prototype's palette. The cover grid and posters
+remain app-specific; shared primitives depend on neither feature state nor Tauri.
+Selectors use real HTML select elements for native keyboard behavior.
+See [the design-system guide](src/design_system/README.md). In the dev server,
+open `/design-system` for a component and state gallery; production excludes it.
+
+## Readme map
+
+- [Catalog behavior and verification](src/features/catalog/README.md)
+- [Design system, ownership and keyboard contract](src/design_system/README.md)

@@ -1,6 +1,11 @@
 {
   "allFilter": "Todas as mídias",
   "appTitle": "Drive Catalog",
+  "close": "Fechar",
+  "commandDescription": "Busque e execute um comando do catálogo.",
+  "commandEmpty": "Nenhum comando encontrado.",
+  "commandSearch": "Buscar comandos",
+  "commands": "Paleta de comandos",
   "covers": "Grade de capas",
   "creator": "Criador",
   "drive": "Unidade",

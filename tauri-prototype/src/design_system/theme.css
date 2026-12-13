@@ -1,0 +1,60 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-popover: var(--card);
+  --color-popover-foreground: var(--foreground);
+  --color-muted: var(--background);
+  --color-card-foreground: var(--foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--foreground);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--secondary);
+  --color-accent-foreground: var(--foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-destructive: var(--destructive);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 3px);
+}
+:root {
+  --background: #f5f7fc;
+  --foreground: #212c48;
+  --card: #ffffff;
+  --primary: #4059bc;
+  --primary-foreground: #ffffff;
+  --secondary: #dce7ff;
+  --muted-foreground: #52627d;
+  --border: #d8e0ef;
+  --input: #bfcbe0;
+  --ring: #4059bc;
+  --destructive: #ad2439;
+  --radius: 9px;
+  --focus-offset: 3px;
+}
+
+@layer base {
+  :root {
+    color-scheme: light;
+    font: 15px/1.45 system-ui, sans-serif;
+    color: var(--foreground);
+    background: var(--background);
+  }
+  button, input, select { font: inherit; }
+  button { cursor: pointer; }
+  :where(button,input,select):focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: var(--focus-offset);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+  }
+}

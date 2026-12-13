@@ -1,6 +1,11 @@
 {
   "allFilter": "Todos los medios",
   "appTitle": "Drive Catalog",
+  "close": "Cerrar",
+  "commandDescription": "Busca y ejecuta un comando del catálogo.",
+  "commandEmpty": "No hay comandos que coincidan.",
+  "commandSearch": "Buscar comandos",
+  "commands": "Paleta de comandos",
   "covers": "Cuadrícula de portadas",
   "creator": "Creador",
   "drive": "Unidad",
