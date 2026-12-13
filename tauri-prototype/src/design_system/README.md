@@ -16,7 +16,7 @@ the cover art. It is a starting system, not a visual-parity claim.
 - **Composition**: feature-level CSS owns cover geometry and gallery layout.
   The design system cannot import a feature or transport adapter. Primitive
   APIs carry presentation variants, never scanning or catalog state.
-- **Review**: dev-only `/design-system` shows tokens and control states.
+- **Review**: dev-only `/design-system` is a sectioned kitchen sink of every shared primitive and its states.
   Verify keyboard focus and disabled behavior there, and use the catalog
   browser test to protect feature composition and language switching.
 - **License and source**: New York v4 from the official shadcn registry; the
