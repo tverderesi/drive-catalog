@@ -39,9 +39,12 @@ fn read_page(db: &Connection, offset: u32, limit: u32) -> rusqlite::Result<Vec<C
             .and_then(|json| serde_json::from_str::<serde_json::Value>(&json).ok())
             .and_then(|value| value.get("Title").and_then(|title| title.as_str()).map(str::to_owned))
             .filter(|title| !title.trim().is_empty());
+        let sqlite_bytes: i64 = row.get(1)?;
+        let bytes = u64::try_from(sqlite_bytes)
+            .map_err(|_| rusqlite::Error::IntegralValueOutOfRange(1, sqlite_bytes))?;
         Ok(CatalogSummary {
             drive: row.get(0)?,
-            bytes: row.get(1)?,
+            bytes,
             title,
         })
     })?;

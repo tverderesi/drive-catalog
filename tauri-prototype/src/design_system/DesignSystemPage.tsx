@@ -38,13 +38,13 @@ function Specimen({ entry, note, children }: {
   entry: typeof sections[number]; note: string; children: ReactNode;
 }) {
   const [id, title] = entry
-  return <section id={id} className="scroll-mt-6" aria-labelledby={id + '-title'}>
+  return <section id={id} className="min-w-0 scroll-mt-6" aria-labelledby={id + '-title'}>
     <Card>
       <CardHeader>
         <CardTitle><h2 id={id + '-title'} className="text-xl font-semibold tracking-tight">{title}</h2></CardTitle>
         <CardDescription>{note}</CardDescription>
       </CardHeader>
-      <CardContent className="grid gap-6">{children}</CardContent>
+      <CardContent className="grid min-w-0 grid-cols-1 gap-6">{children}</CardContent>
     </Card>
   </section>
 }
@@ -61,7 +61,7 @@ export default function DesignSystemPage() {
         An interactive kitchen sink for every shared component. These controls use sample data and never open a catalog.
       </p>
     </header>
-    <div className="grid gap-5 md:grid-cols-[12rem_minmax(0,1fr)]">
+    <div className="grid grid-cols-1 gap-5 md:grid-cols-[12rem_minmax(0,1fr)]">
       <nav aria-label="Kitchen sink sections" className="self-start md:sticky md:top-6">
         <ul className="flex flex-wrap gap-2 md:grid">
           {sections.map(([id, title]) => <li key={id}>
@@ -74,7 +74,7 @@ export default function DesignSystemPage() {
           Tab between controls, use arrow keys inside menus and tabs, and press Esc to dismiss overlays.
         </p>
       </nav>
-      <main id="specimens" tabIndex={-1} className="grid min-w-0 gap-5">
+      <main id="specimens" tabIndex={-1} className="grid min-w-0 grid-cols-1 gap-5">
         <Specimen entry={sections[0]} note="Semantic color tokens and examples of text hierarchy.">
           <ul aria-label="Semantic colors" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {colors.map(([color, className]) => <li key={color} className="grid gap-2 text-xs">
