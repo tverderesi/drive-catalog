@@ -1,0 +1,23 @@
+{
+  "allFilter": "Todos los medios",
+  "appTitle": "Drive Catalog",
+  "covers": "Cuadrícula de portadas",
+  "creator": "Creador",
+  "drive": "Unidad",
+  "empty": "No hay coincidencias.",
+  "error": "No se pudo leer el catálogo de ejemplo.",
+  "fileInfo": "Información del archivo",
+  "language": "Idioma",
+  "library": "Biblioteca",
+  "loading": "Cargando catálogo de ejemplo…",
+  "movieFilter": "Películas",
+  "prototype": "Solo datos de ejemplo",
+  "readOnly": "Prototipo de solo lectura",
+  "retry": "Reintentar",
+  "search": "Buscar",
+  "searchHint": "Título, creador o unidad",
+  "showFilter": "Series",
+  "sort": "Ordenar por",
+  "titleSort": "Título",
+  "yearSort": "Más recientes primero"
+}

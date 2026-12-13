@@ -1,0 +1,23 @@
+{
+  "allFilter": "All media",
+  "appTitle": "Drive Catalog",
+  "covers": "Cover grid",
+  "creator": "Creator",
+  "drive": "Drive",
+  "empty": "No matching media.",
+  "error": "Could not read the sample catalog.",
+  "fileInfo": "File Info",
+  "language": "Language",
+  "library": "Library",
+  "loading": "Loading sample catalog…",
+  "movieFilter": "Movies",
+  "prototype": "Sample data only",
+  "readOnly": "Read-only prototype",
+  "retry": "Retry",
+  "search": "Search",
+  "searchHint": "Title, creator or drive",
+  "showFilter": "TV shows",
+  "sort": "Sort by",
+  "titleSort": "Title",
+  "yearSort": "Newest first"
+}

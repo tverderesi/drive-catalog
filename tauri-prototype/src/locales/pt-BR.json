@@ -1,0 +1,23 @@
+{
+  "allFilter": "Todas as mídias",
+  "appTitle": "Drive Catalog",
+  "covers": "Grade de capas",
+  "creator": "Criador",
+  "drive": "Unidade",
+  "empty": "Nenhuma mídia encontrada.",
+  "error": "Não foi possível ler o catálogo de exemplo.",
+  "fileInfo": "Informações do arquivo",
+  "language": "Idioma",
+  "library": "Biblioteca",
+  "loading": "Carregando catálogo de exemplo…",
+  "movieFilter": "Filmes",
+  "prototype": "Apenas dados de exemplo",
+  "readOnly": "Protótipo somente leitura",
+  "retry": "Tentar novamente",
+  "search": "Buscar",
+  "searchHint": "Título, criador ou unidade",
+  "showFilter": "Séries",
+  "sort": "Ordenar por",
+  "titleSort": "Título",
+  "yearSort": "Mais recentes primeiro"
+}

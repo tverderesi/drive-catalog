@@ -1,0 +1,40 @@
+{
+  "name": "drive-catalog-tauri",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "packageManager": "pnpm@10.33.2",
+  "engines": {
+    "node": ">=24 <25"
+  },
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 1420 --strictPort",
+    "build": "vite build",
+    "lint": "eslint . --max-warnings=0 && node scripts/check-translations.ts && node scripts/check-architecture.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test 'src/**/*.test.ts'",
+    "test:e2e": "playwright test",
+    "tauri": "tauri"
+  },
+  "dependencies": {
+    "@tanstack/react-query": "5.90.21",
+    "@tauri-apps/api": "2.13.0",
+    "i18next": "26.3.4",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-i18next": "16.5.0",
+    "zod": "4.3.6"
+  },
+  "devDependencies": {
+    "@eslint/js": "9.39.4",
+    "@playwright/test": "1.58.2",
+    "@tauri-apps/cli": "2.13.1",
+    "@types/node": "24.12.2",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "eslint": "9.39.4",
+    "typescript-eslint": "8.59.0",
+    "typescript": "5.9.3",
+    "vite": "7.3.8"
+  }
+}

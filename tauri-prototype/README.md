@@ -1,0 +1,53 @@
+# Drive Catalog Tauri prototype
+
+This folder is a first, isolated desktop slice. It does not replace the Tkinter
+app, share its identifier, open its SQLite database, migrate data, or ship a
+release. No Electron or web components are used.
+
+Run with Node 24, pnpm 10.33.2 and the [Tauri v2 prerequisites](https://v2.tauri.app/start/prerequisites/):
+
+    pnpm install --frozen-lockfile
+    pnpm tauri dev
+
+The first screen is an iTunes-style cover grid with eight fictional entries,
+search, media filters, sorting, poster placeholders, and a read-only inspector.
+English, PT-BR and Spanish use the same translation keys. This is not yet a
+performance measurement or a visual parity claim.
+
+## Feature map and invariants
+
+Entry point: CatalogRoute → CatalogPage → CatalogProvider → CatalogLibrary.
+The [frontend architecture](https://github.com/tverderesi/arch_docs/blob/main/frontend-architecture.md)
+keeps the Zod entity, stateless catalog service, TanStack Query hook, context,
+component, page and route separate. The [backend architecture](https://github.com/tverderesi/arch_docs/blob/main/backend-architecture.md)
+keeps the command delivery separate from the embedded fixture reader. Add a
+storage port only when a second adapter is needed.
+
+| State or event | Owner | Observable outcome |
+| --- | --- | --- |
+| Open catalog | Query hook | Loading becomes validated ready data, or error |
+| Retry after failure | Query hook | A single read is retried; no writes |
+| Search, sort, filter | Hook and entity | Same inventory, different projection |
+| Inspect a result | Hook | File Info shows that visible entry; filtering it out hides the inspector |
+
+The desktop bridge exposes exactly one fixture-only command. It accepts no
+paths or parameters, uses no filesystem APIs, plugins or network access, and
+returns only the fixed fixture. The browser dev route uses the same fixture to
+test UI behavior; a production browser without Tauri shows a load error rather
+than pretending it is the desktop app. No mutation is available.
+
+## Verification and next slice
+
+    pnpm lint
+    pnpm typecheck
+    pnpm test
+    pnpm build
+    pnpm exec playwright install chromium
+    pnpm test:e2e
+
+The browser test is not native runtime evidence. On a supported Mac or Windows
+machine, launch the compiled prototype and separately verify the Rust command,
+window/menu behavior and large-catalog scrolling before drawing conclusions.
+Next: characterize the Tk SQLite read contract with disposable copies and port
+bounded read-only listing, then measure grid behavior on the same large fixture
+before adding writing, scans or integrating external services.

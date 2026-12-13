@@ -1,0 +1,31 @@
+import { z } from 'zod'
+
+const item = z.object({
+  id: z.string().min(1),
+  title: z.string().trim().min(1),
+  kind: z.enum(['movie', 'show']),
+  year: z.number().int().min(1888).max(2200),
+  creator: z.string().min(1),
+  drive: z.string().min(1),
+  palette: z.enum(['violet', 'blue', 'amber', 'green']),
+}).strict()
+
+export const catalogSchema = z.array(item).max(2000).refine(
+  items => new Set(items.map(entry => entry.id)).size === items.length, 'Duplicate catalog ID',
+)
+export type CatalogEntry = z.infer<typeof item>
+export type Filter = 'all' | CatalogEntry['kind']
+export type Sort = 'title' | 'year'
+
+const normalize = (text: string, locale: string) =>
+  text.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase(locale).trim()
+
+export function visibleEntries(items: readonly CatalogEntry[], query: string, filter: Filter, sort: Sort, locale: string) {
+  const term = normalize(query, locale)
+  const names = new Intl.Collator(locale, { numeric: true, sensitivity: 'base' })
+  return items
+    .filter(entry => (filter === 'all' || entry.kind === filter) &&
+      normalize([entry.title, entry.creator, entry.drive, entry.year].join(' '), locale).includes(term))
+    .sort((left, right) => (sort === 'year' ? right.year - left.year : 0) ||
+      names.compare(left.title, right.title) || left.id.localeCompare(right.id))
+}

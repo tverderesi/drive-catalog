@@ -1,0 +1,21 @@
+import { expect, test } from '@playwright/test'
+
+test('loads the sample library, searches, inspects a cover and switches language', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.getByRole('list', { name: 'Cover grid' }).getByRole('listitem')).toHaveCount(8)
+  await page.getByRole('button', { name: 'Movies', exact: true }).click()
+  await page.getByLabel('Search').fill('ARCHIVE_01')
+  await page.getByLabel('Sort by').selectOption('year')
+  const cards = page.getByRole('list', { name: 'Cover grid' }).getByRole('button')
+  await expect(cards).toHaveCount(2)
+  await expect(cards.first()).toContainText('Night Bus')
+  await cards.first().focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('region', { name: 'File Info' })).toContainText('ARCHIVE_01')
+  await page.getByLabel('Language').selectOption('pt-BR')
+  await expect(page.getByRole('heading', { name: 'Grade de capas' })).toBeVisible()
+  await expect(page.locator('html')).toHaveAttribute('lang', 'pt-BR')
+  await page.getByLabel('Buscar').fill('no-such-title')
+  await expect(page.getByRole('status')).toHaveText('Nenhuma mídia encontrada.')
+  await expect(page.getByRole('region', { name: 'Informações do arquivo' })).toHaveCount(0)
+})
