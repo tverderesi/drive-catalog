@@ -211,10 +211,18 @@ def open_lookup(parent, service, category, relative, fields, save, get_token, se
                 results.insert('', 'end', iid=str(index), values=(match.title, match.date, match.provider))
             status.set(f'{len(matches)} matches. Select the correct release or show.' if matches else 'No matching titles. Try a shorter title or remove the year.')
             if matches:
-                results.selection_set('0')
                 results.focus('0')
                 results.focus_set()
-                reset_preview()
+                needs_year_review = p == APPLE_MOVIES and y and not any(
+                    match.date.startswith(y + "-") for match in matches
+                )
+                if needs_year_review:
+                    status.set(f'No Apple release matched {y}. Select a result only if it is the right movie.')
+                    preview_message('Apple found possible matches with a different or unknown release year. '
+                                    'Check the title and release date, then choose Preview match.')
+                else:
+                    results.selection_set('0')
+                    reset_preview()
             else:
                 if p == APPLE_MOVIES:
                     status.set('Apple returned no movies. Paste a legacy iTunes movie link or numeric ID.')
