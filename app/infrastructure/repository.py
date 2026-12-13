@@ -86,7 +86,10 @@ class CatalogRepository:
             self._write_metadata(db, label, relative, updates, artwork)
 
     def update_metadata_batch(self, entries, updates):
+        from app.domain.classification import LIBRARY_CATEGORIES
         from app.domain.metadata import BULK_TAGS
+        if "Category" in updates and updates["Category"] not in LIBRARY_CATEGORIES[1:]:
+            raise ValueError("Select a valid library media type.")
         keys = tuple(dict.fromkeys(entries))
         if not 2 <= len(keys) <= 2000 or not updates or any(key not in BULK_TAGS for key in updates):
             raise ValueError("Select at least two files and use shared metadata fields.")
