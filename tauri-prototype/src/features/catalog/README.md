@@ -11,7 +11,7 @@ modify, or connect to a real catalog. No paths or credentials cross the bridge.
 | App entry → route → page | Composition | Mount the catalog provider and view |
 | Fixture transport → service → entity | Shared transport and catalog service | Parse the bounded response before rendering |
 | Search, sorting, media kind and selection | Catalog hook | Derive visible items from the same read-only inventory |
-| UI controls and keyboard actions | Catalog component and design-system primitives | Pass catalog callbacks to generic controls; no bridge calls in the UI |
+| UI controls and keyboard actions | Catalog sidebar, toolbar, results and inspector; shared primitives | Pass catalog callbacks to generic controls; no bridge calls in the UI |
 | Desktop command | Rust command adapter | Return only embedded fictional entries; accept no parameters |
 
 ## Behavior and invariants
@@ -36,6 +36,12 @@ modify, or connect to a real catalog. No paths or credentials cross the bridge.
   contract. Browser tests do not prove a native WebView launch or a production
   database read.
 
-Next safe slice: characterize SQLite reads from disposable catalogs before a
-bounded read-only adapter. Keep write paths, real libraries, releases, and
-migration out of this slice.
+The page is composition only. The sidebar owns filtering, the toolbar owns
+search/sort/language and command registration, results own rendering and
+selection, and the inspector owns read-only details. Use shared variants,
+standard utilities, and existing spacing/color defaults before adding a new
+style. There is no feature stylesheet. The placeholder cover is available to
+other views through the design system.
+ 
+SQLite compatibility is test-only. Keep write paths, real libraries, releases,
+and migration out of this slice.

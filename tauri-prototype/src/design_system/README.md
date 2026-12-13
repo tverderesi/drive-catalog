@@ -13,7 +13,7 @@ the cover art. It is a starting system, not a visual-parity claim.
 - **Primitives**: vendored shadcn/ui Button, Badge, Card, Input, Label and Native
   Select. Keep focus visible for keyboard use; include text or an accessible
   name for interactive controls. Use the native select for simple lists.
-- **Composition**: feature-level CSS owns cover geometry and gallery layout.
+- **Composition**: feature components express layout with standard Tailwind utilities; they do not own stylesheets. Shared variants and tokens take precedence over one-off customization.
   The design system cannot import a feature or transport adapter. Primitive
   APIs carry presentation variants, never scanning or catalog state.
 - **Review**: dev-only `/design-system` is a sectioned kitchen sink of every shared primitive and its states.

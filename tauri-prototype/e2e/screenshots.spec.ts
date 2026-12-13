@@ -1,0 +1,16 @@
+import { expect, test } from '@playwright/test'
+
+test('capture real fixture screens for visual review', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto('/')
+  const covers = page.getByRole('list', { name: 'Cover grid' })
+  await expect(covers.getByRole('button')).toHaveCount(8)
+  await covers.getByRole('button', { name: /Night Bus/ }).click()
+  await expect(page.getByRole('region', { name: 'File Info' })).toContainText('Night Bus')
+  await page.screenshot({ path: testInfo.outputPath('snapshot-cover-grid.png'), fullPage: true, animations: 'disabled' })
+
+  await page.goto('/design-system')
+  await expect(page.getByRole('heading', { name: 'Drive Catalog design system' })).toBeVisible()
+  await expect(page.getByRole('group', { name: 'Cover placeholder variants' })).toBeVisible()
+  await page.screenshot({ path: testInfo.outputPath('snapshot-kitchen-sink.png'), fullPage: true, animations: 'disabled' })
+})

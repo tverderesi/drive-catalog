@@ -5,6 +5,7 @@ import { Badge } from './ui/badge.tsx'
 import { Button } from './ui/button.tsx'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card.tsx'
 import { CommandPalette } from './ui/command-palette.tsx'
+import { CoverPlaceholder } from './ui/cover-placeholder.tsx'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from './ui/dialog.tsx'
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem,
   DropdownMenuSeparator, DropdownMenuTrigger } from './ui/dropdown-menu.tsx'
@@ -144,6 +145,12 @@ export default function DesignSystemPage() {
               <CardContent><Button type="button" variant="outline" size="sm"
                 onClick={() => document.getElementById('specimen-input')?.focus()}>Change search <ArrowRight aria-hidden="true" /></Button></CardContent>
             </Card>
+          </div>
+          <div role="group" aria-label="Cover placeholder variants" className="grid max-w-md grid-cols-2 gap-3 sm:grid-cols-4">
+            <CoverPlaceholder title="Night Bus" tone="blue" />
+            <CoverPlaceholder title="Still Water" tone="green" />
+            <CoverPlaceholder title="Orbital Garden" tone="violet" />
+            <CoverPlaceholder title="Afterimage" tone="amber" />
           </div>
           <KeyboardGrid aria-label="Example keyboard grid" className="grid grid-cols-3 gap-2">
             {['One', 'Two', 'Three', 'Four', 'Five', 'Six'].map(label => <li key={label}>

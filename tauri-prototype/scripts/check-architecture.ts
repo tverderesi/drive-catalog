@@ -12,10 +12,13 @@ const layers: Record<string, readonly string[]> = {
   pages: ['components', 'context'],
   services: ['entities'],
 }
-const inspect = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap(
-  entry => entry.isDirectory() ? inspect(join(dir, entry.name)) :
-    /\.tsx?$/.test(entry.name) ? [join(dir, entry.name)] : [],
-)
+const inspect = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
+  const path = join(dir, entry.name)
+  if (entry.isDirectory()) return inspect(path)
+  assert.ok(!(entry.name.endsWith('.css') && relative(root, path).startsWith('features' + sep)),
+    'Keep styles in the design system, not a feature stylesheet')
+  return /\.tsx?$/.test(entry.name) ? [path] : []
+})
 const edges = new Map<string, string[]>()
 for (const path of inspect(root)) {
   const from = relative(root, path).split(sep)

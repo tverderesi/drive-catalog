@@ -14,7 +14,8 @@ export const catalogSchema = z.array(item).max(2000).refine(
   items => new Set(items.map(entry => entry.id)).size === items.length, 'Duplicate catalog ID',
 )
 export type CatalogEntry = z.infer<typeof item>
-export type Filter = 'all' | CatalogEntry['kind']
+export const catalogFilters = ['all', 'movie', 'show'] as const
+export type Filter = typeof catalogFilters[number]
 export type Sort = 'title' | 'year'
 
 const normalize = (text: string, locale: string) =>

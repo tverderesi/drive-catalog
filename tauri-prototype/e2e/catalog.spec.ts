@@ -94,3 +94,18 @@ test('kitchen sink stays usable at phone width and links to its specimens', asyn
   await expect(page.getByRole('heading', { name: 'Forms' })).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
 })
+
+test('catalog keeps shared-styled results usable at desktop and phone widths', async ({ page }) => {
+  await page.goto('/')
+  const grid = page.getByRole('list', { name: 'Cover grid' })
+  await expect(grid).toHaveCSS('display', 'grid')
+  const first = grid.getByRole('button').first()
+  await first.focus()
+  await page.keyboard.press('Enter')
+  await expect(first).toHaveAttribute('aria-pressed', 'true')
+  await expect(first).toHaveCSS('background-color', 'rgb(220, 231, 255)')
+  await page.setViewportSize({ width: 390, height: 800 })
+  await expect(page.getByRole('navigation', { name: 'Library' })).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+  await expect(page.getByRole('region', { name: 'File Info' })).toBeVisible()
+})
