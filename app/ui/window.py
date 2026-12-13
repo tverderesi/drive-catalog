@@ -186,7 +186,7 @@ class Catalog:
         for index, label in enumerate(("Inventory", "Duplicate review", "Organized view")):
             self.library_menu.add_command(label=label, command=lambda index=index: self.tabs.select(index))
         self.library_menu.add_separator()
-        self.library_menu.add_command(label="Organize files on drive", command=self.organize_drive)
+        self.library_menu.add_command(label="Organize files on drive…", command=self.organize_drive)
         self.library_menu.add_command(label="Install optional tools", command=self.install_media_tools)
         self.library_menu.add_separator()
         categories = library_menu(self.library_menu)
@@ -195,8 +195,8 @@ class Catalog:
                 categories.add_command(label=category, command=lambda category=category: self.choose_category(category))
         self.library_menu.add_cascade(label="More categories", menu=categories)
         self.library_menu.add_command(label="Drive labels…", command=self.manage_drive_labels)
-        self.library_menu.add_command(label="Preferences...", command=self.edit_preferences)
-        self.library_menu.add_command(label="Library Sync...", command=self.open_sync_window)
+        self.library_menu.add_command(label="Preferences…", command=self.edit_preferences)
+        self.library_menu.add_command(label="Library Sync…", command=self.open_sync_window)
         size = library_menu(self.library_menu)
         size.add_command(label="Larger Covers", command=lambda: self.grid_view.zoom_by(1))
         size.add_command(label="Smaller Covers", command=lambda: self.grid_view.zoom_by(-1))
@@ -223,7 +223,7 @@ class Catalog:
         self.trash_button.pack(side="bottom", fill='x', pady=3)
         self.lookup_button = ttk.Button(inspector, text='Look up online', command=self.lookup_selected, state='disabled', style='Inspector.Tool.TButton')
         self.lookup_button.pack(side="bottom", fill='x', pady=3)
-        self.edit_button = ttk.Button(inspector, text='File Info', command=self.edit_selection, state='disabled', style='Primary.TButton')
+        self.edit_button = ttk.Button(inspector, text='File Info…', command=self.edit_selection, state='disabled', style='Primary.TButton')
         self.edit_button.pack(side="bottom", fill='x', pady=3)
         self.copy_button = ttk.Button(inspector, text='Copy to folder', command=self.copy_selection, state='disabled', style='Inspector.Tool.TButton')
         self.copy_button.pack(side="bottom", fill='x', pady=3)
@@ -351,19 +351,19 @@ class Catalog:
             return "break"
         menu = library_menu(self.window)
         if len(entries) == 1:
-            menu.add_command(label="File Info", command=self.edit_selection, state="disabled" if self.busy else "normal")
-            menu.add_command(label="Saved location", command=self.show_location)
+            menu.add_command(label="File Info…", command=self.edit_selection, state="disabled" if self.busy else "normal")
+            menu.add_command(label="Saved location…", command=self.show_location)
             if not self.busy:
                 entry = entries[0]
                 if entry[2] in {"Movies & videos", "TV shows"}:
-                    menu.add_command(label="Look up online", command=lambda: self.lookup_selected(entry))
+                    menu.add_command(label="Look up online…", command=lambda: self.lookup_selected(entry))
                 menu.add_separator()
-                menu.add_command(label="Copy to folder...", command=self.copy_selection)
-                menu.add_command(label="Rename file...", command=self.rename_selection)
-                menu.add_command(label="Move to Trash...", command=lambda: self.trash_selected(entry))
+                menu.add_command(label="Copy to folder…", command=self.copy_selection)
+                menu.add_command(label="Rename file…", command=self.rename_selection)
+                menu.add_command(label="Move to Trash…", command=lambda: self.trash_selected(entry))
         elif not self.busy:
-            menu.add_command(label=f"Edit metadata for {len(entries)} files...", command=self.edit_batch)
-            menu.add_command(label=f"Copy {len(entries)} files to folder...", command=self.copy_selection)
+            menu.add_command(label=f"File Info for {len(entries)} files…", command=self.edit_batch)
+            menu.add_command(label=f"Copy {len(entries)} files to folder…", command=self.copy_selection)
         if menu.index("end") is not None:
             try:
                 menu.tk_popup(x, y)
@@ -387,7 +387,12 @@ class Catalog:
             count = self.service.update_metadata_batch(keys, updates)
             self.refresh()
             self.status.set(f"Catalog metadata updated for {count} files. Originals were not changed.")
-        edit_metadata_batch(self.window, len(keys), all(entry[2] == "TV shows" for entry in entries), save)
+        def load_details(label, relative):
+            _, details = self.repository.file_details(label, relative)
+            return (json.loads(details["fields"]), details["artwork"]) if details else ({}, None)
+
+        edit_metadata_batch(self.window, len(keys), all(entry[2] == "TV shows" for entry in entries), save,
+                            files=entries, load_details=load_details)
 
     def copy_selection(self):
         entries = self.selected_entries()
@@ -569,7 +574,7 @@ class Catalog:
         self.inspector_caption.set("SELECTED EPISODE" if show and entry else "SELECTED FILE")
         self.inspector_art.configure(image='')
         self.inspector_art.image = None
-        self.edit_button.configure(text="File Info" if len(entries) < 2 else f"Edit metadata for {len(entries)} files",
+        self.edit_button.configure(text="File Info…" if len(entries) < 2 else f"File Info for {len(entries)} files…",
                                    state="normal" if entries and not self.busy else "disabled")
         self.copy_button.configure(state="normal" if entries and not self.busy else "disabled")
         self.trash_button.configure(state="normal" if entry and not self.busy else "disabled")

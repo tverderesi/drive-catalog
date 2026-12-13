@@ -63,7 +63,7 @@ def install_mac_menu(app):
     files.add_command(label="Rescan Selected Drive", command=active(app.rescan_drive))
     files.add_command(label="Library Sync…", command=active(app.open_sync_window))
     files.add_separator()
-    files.add_command(label="File Info", command=active(app.edit_selection))
+    files.add_command(label="File Info…", command=active(app.edit_selection))
     files.add_command(label="Copy to Folder…", command=active(app.copy_selection))
     files.add_command(label="Rename File…", command=active(app.rename_selection))
 

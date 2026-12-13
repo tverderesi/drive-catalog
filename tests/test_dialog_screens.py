@@ -82,7 +82,8 @@ class TestDialogScreens(unittest.TestCase):
         panel = edit_metadata_batch(self.root, 4, True, saved.append)
         self.show(panel, "batch-info")
         next(w for w in descendants(panel) if isinstance(w, ttk.Checkbutton)).invoke()
-        next(w for w in descendants(panel) if isinstance(w, ttk.Entry)).insert(0, "Drama")
+        next(w for w in descendants(panel) if isinstance(w, ttk.Entry)
+             and not isinstance(w, ttk.Combobox)).insert(0, "Drama")
         button(panel, "Save to 4 files").invoke()
         self.assertEqual(saved[1], {"Genre": "Drama"})
 
@@ -96,6 +97,45 @@ class TestDialogScreens(unittest.TestCase):
         category.current(category.cget("values").index("TV shows"))
         button(panel, "Save to 2 files").invoke()
         self.assertEqual(saved, [{"Category": "TV shows"}])
+
+    def test_bulk_file_info_inspects_each_file_without_editing_it(self):
+        loaded, saved = [], []
+        entries = [
+            ("Archive A", "Demo.S01E02.mkv", "TV shows", "", 8),
+            ("Archive B", "Example.mkv", "Movies & videos", "", 12),
+        ]
+
+        def details(drive, relative):
+            loaded.append((drive, relative))
+            if drive == "Archive A":
+                return {"Title": "First fixture", "Overview": "First overview", "Video codec": "hevc"}, None
+            return {"Title": "Second fixture", "Overview": "Second overview", "Video codec": "h264"}, None
+
+        panel = edit_metadata_batch(self.root, 2, False, saved.append, files=entries, load_details=details)
+        self.show(panel, "bulk-file-info")
+        self.assertEqual(loaded, [entries[0][:2]])
+        tabs = next(w for w in descendants(panel) if isinstance(w, ttk.Notebook))
+        self.assertEqual([tabs.tab(tab, "text") for tab in tabs.tabs()],
+                         ["Bulk edits", "File metadata", "Technical details", "Cover and overview"])
+
+        def displayed_text(index):
+            pane = tabs.nametowidget(tabs.tabs()[index])
+            return next(w for w in descendants(pane) if isinstance(w, tk.Text)).get("1.0", "end-1c")
+
+        self.assertIn("First fixture", displayed_text(1))
+        self.assertIn("First overview", displayed_text(3))
+        self.assertTrue(any(isinstance(w, ttk.Treeview)
+                            for w in descendants(tabs.nametowidget(tabs.tabs()[2]))))
+        picker = next(w for w in descendants(panel) if isinstance(w, ttk.Combobox)
+                      and "Archive B / Example.mkv" in w.cget("values"))
+        picker.current(1)
+        picker.event_generate("<<ComboboxSelected>>")
+        self.root.update()
+        self.assertEqual(loaded, [row[:2] for row in entries])
+        self.assertIn("Second fixture", displayed_text(1))
+        self.assertIn("Second overview", displayed_text(3))
+        button(panel, "Cancel").invoke()
+        self.assertEqual(saved, [])
 
     def test_rename_preview_returns_proposed_name_and_confirm_can_cancel(self):
         def enter_name():

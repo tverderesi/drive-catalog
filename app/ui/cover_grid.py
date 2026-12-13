@@ -598,7 +598,7 @@ class CoverGrid(ttk.Frame):
             menu = library_menu(self)
             menu.add_command(label="Open episodes", command=lambda: self.open_group(cover, focus=True))
             if self.supports_show_info(cover):
-                menu.add_command(label="Edit Show Info...", command=lambda: self.on_show_edit(cover))
+                menu.add_command(label="Edit Show Info…", command=lambda: self.on_show_edit(cover))
             try:
                 menu.tk_popup(x, y)
             finally:
