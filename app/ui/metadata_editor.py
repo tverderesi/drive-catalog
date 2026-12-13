@@ -106,7 +106,7 @@ def _add_selected_file_tabs(body, tabs, files, load_details):
         index = picker.current()
         if index < 0:
             return
-        drive, relative, category, *_ = files[index]
+        drive, relative, category = files[index][:3]
         for pane in (metadata, technical, extras):
             for child in pane.winfo_children():
                 child.destroy()

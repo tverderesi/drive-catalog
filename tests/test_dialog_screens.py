@@ -93,7 +93,7 @@ class TestDialogScreens(unittest.TestCase):
         self.show(panel, "batch-media-type")
         category = next(w for w in descendants(panel) if isinstance(w, ttk.Combobox))
         self.assertEqual(category.get(), "Leave unchanged")
-        self.assertEqual(category.cget("state"), "readonly")
+        self.assertTrue(category.instate(("readonly",)))
         category.current(category.cget("values").index("TV shows"))
         button(panel, "Save to 2 files").invoke()
         self.assertEqual(saved, [{"Category": "TV shows"}])
