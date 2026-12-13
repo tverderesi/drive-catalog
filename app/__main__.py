@@ -2,6 +2,7 @@
 import sqlite3
 import sys
 from tempfile import TemporaryDirectory
+from time import monotonic, sleep
 from pathlib import Path
 import tkinter as tk
 from tkinter import messagebox
@@ -42,10 +43,8 @@ def self_test():
         catalog.load_drives()
         catalog.navigation.selection_set('TV shows')
         catalog.select_category()
-        window.update_idletasks()
-        row = catalog.catalog.get_children()[0]
-        assert catalog.catalog.set(row, 'Show') == 'Example Show'
-        assert catalog.catalog.set(row, 'Season') == '2'
+        window.update()
+        assert not catalog.catalog.get_children()  # Covers do not build a hidden inventory.
         show = next(iter(catalog.grid_view.buttons))
         assert show == ("show", "example show")
         catalog.grid_view.buttons[show].invoke()
@@ -54,6 +53,10 @@ def self_test():
         catalog.show_inspector.focus_episodes()
         assert catalog.selected_entry()[1] == 'Example.Show.S02E04.mkv'
         catalog.grid_view.load_artwork([catalog.grid_view.current_show])
+        deadline = monotonic() + 3
+        while catalog.grid_view.images[show] is catalog.grid_view.placeholders["TV shows"] and monotonic() < deadline:
+            window.update()
+            sleep(.01)
         assert catalog.grid_view.images[show] is not catalog.grid_view.placeholders["TV shows"]
         from app.ui.online_lookup import open_lookup
         dialog = open_lookup(window, catalog.service, 'TV shows', 'Example.Show.S02E04.mkv', {},
@@ -66,6 +69,8 @@ def self_test():
         catalog.inventory_view.set("List")
         catalog.change_inventory_view()
         row = catalog.catalog.get_children()[0]
+        assert catalog.catalog.set(row, 'Show') == 'Example Show'
+        assert catalog.catalog.set(row, 'Season') == '2'
         catalog.catalog.selection_set(row)
         catalog.update_inspector()
         assert 'Episode: 4' in catalog.inspector_text.get()
