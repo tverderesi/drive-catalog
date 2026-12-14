@@ -3,8 +3,8 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 
 const css = readFileSync(new URL('./theme.css', import.meta.url), 'utf8')
-function brightness(token: string) {
-  const hex = css.match(new RegExp('--' + token + ': #([0-9a-f]{6});', 'i'))?.[1]
+function brightness(palette: string, token: string) {
+  const hex = palette.match(new RegExp('--' + token + ': #([0-9a-f]{6});', 'i'))?.[1]
   assert.ok(hex, 'Missing design token ' + token)
   const [r, g, b] = [0, 2, 4].map(i => {
     const x = Number.parseInt(hex.slice(i, i + 2), 16) / 255
@@ -12,15 +12,22 @@ function brightness(token: string) {
   })
   return .2126 * r! + .7152 * g! + .0722 * b!
 }
-function contrast(first: string, second: string) {
-  const values = [brightness(first), brightness(second)].sort((a, b) => b - a)
+function contrast(palette: string, first: string, second: string) {
+  const values = [brightness(palette, first), brightness(palette, second)].sort((a, b) => b - a)
   return (values[0]! + .05) / (values[1]! + .05)
 }
-test('default text pairs and focus token meet the contrast floor', () => {
-  assert.ok(contrast('foreground', 'background') >= 4.5)
-  assert.ok(contrast('foreground', 'card') >= 4.5)
-  assert.ok(contrast('muted-foreground', 'background') >= 4.5)
-  assert.ok(contrast('primary-foreground', 'primary') >= 4.5)
-  assert.ok(contrast('ring', 'background') >= 3)
-  assert.ok(contrast('ring', 'card') >= 3)
-})
+for (const mode of ['light', 'dark'] as const) {
+  test(mode + ' text, selection and focus meet the contrast floor', () => {
+    const source = mode === 'dark' ? css.split('@media (prefers-color-scheme: dark)')[1] : css
+    const palette = source?.match(/:root\s*\{([^}]+)\}/)?.[1]
+    assert.ok(palette, 'Missing ' + mode + ' palette')
+    for (const [text, surface] of [
+      ['foreground', 'background'], ['foreground', 'card'], ['foreground', 'secondary'],
+      ['muted-foreground', 'background'], ['muted-foreground', 'card'], ['muted-foreground', 'secondary'],
+      ['primary-foreground', 'primary'],
+    ] as const) assert.ok(contrast(palette, text, surface) >= 4.5, mode + ': ' + text + '/' + surface)
+    for (const surface of ['background', 'card', 'secondary']) {
+      assert.ok(contrast(palette, 'ring', surface) >= 3, mode + ': focus/' + surface)
+    }
+  })
+}

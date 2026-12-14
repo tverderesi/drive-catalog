@@ -70,3 +70,13 @@ is included. The feature owns labels, active state and filter actions, while
 each rail group keeps independent keyboard-operable pressed states. Compare
 the real catalog at wide and narrow widths before calling the look finished;
 the Tk default stays the exact native parity reference.
+
+## System appearance
+
+The catalog and kitchen sink follow the OS appearance through
+`prefers-color-scheme`. The Tauri window leaves its theme unset so the host
+can follow the system. There is no separate toggle or stored preference.
+Only color tokens change: layout, cover artwork, routing, catalog selection
+and focus are unchanged. The contrast test checks both palettes and the
+browser test simulates live dark → light → dark with an episode selected.
+Browser emulation is not a native macOS or Windows appearance smoke test.
