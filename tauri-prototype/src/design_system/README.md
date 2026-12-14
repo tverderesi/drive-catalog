@@ -31,7 +31,7 @@ command registration and side effects at the feature boundary. The palette owns
 shortcut detection, command filtering, initial focus, Escape, and restoring
 focus; the caller speaks catalog language and supplies the callbacks.
 
-For a visual grid of buttons, `@tverderesi/shared-ds/keyboard-grid` adds arrows
+For a visual grid of buttons, `@tverderesi/trellis/keyboard-grid` adds arrows
 and Home/End while
 preserving the semantic list, ordinary Tab navigation, and native button
 activation. Focus movement does not activate a card.
