@@ -41,7 +41,7 @@ test('follows system appearance without losing the open episode or keyboard focu
   await episode.click()
   await episode.focus()
   await page.emulateMedia({ colorScheme: 'light' })
-  await expect(shell).toHaveCSS('background-color', 'rgb(245, 247, 252)')
+  await expect(shell).toHaveCSS('background-color', 'rgb(246, 248, 251)')
   await expect(episode).toBeFocused()
   await page.emulateMedia({ colorScheme: 'dark' })
   await expect(shell).toHaveCSS('background-color', 'rgb(23, 28, 38)')

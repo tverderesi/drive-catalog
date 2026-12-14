@@ -70,3 +70,20 @@ selection rather than showing stale episode data.
 The browser test uses the actual cover grid to open a show, select a season,
 open an episode, read its technical metadata, and collapse the row. The same
 episode fixture seeds native Tk captures. No local media access or edits.
+
+## Desktop gallery parity slice
+
+The native 1108 × 710 reference uses 122 × 168 px posters, a white gallery
+between separate rail and inspector surfaces, a single-line title, and a
+scrolling results area below a pinned gallery heading. The React presentation
+uses those same anchors without introducing placeholder actions or changing
+selection, fixture data, artwork files, or the responsive narrow layout.
+The stylesheet keeps distinct dark rail, inspector, footer, and divider
+tokens; the default appearance still follows the system.
+
+The browser test checks poster size and track placement at the matched
+viewport, full accessible titles despite visual truncation, and keyboard and
+scroll behavior on a shorter window. It does not replace the strict Tk/Tauri
+native pixel comparison. Differences in toolbar contents, available
+categories, typography rendering, and native controls are still outside this
+slice; this does not certify Tauri as a Tk replacement.

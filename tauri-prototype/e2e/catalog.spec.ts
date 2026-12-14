@@ -107,7 +107,7 @@ test('catalog keeps shared-styled results usable at desktop and phone widths', a
   await first.focus()
   await page.keyboard.press('Enter')
   await expect(first).toHaveAttribute('aria-pressed', 'true')
-  await expect(first).toHaveCSS('background-color', 'rgb(220, 231, 255)')
+  await expect(first).toHaveCSS('background-color', 'rgb(212, 229, 250)')
   await page.setViewportSize({ width: 390, height: 800 })
   await expect(page.getByRole('navigation', { name: 'Library' })).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
@@ -228,4 +228,47 @@ test('toolbar stays keyboard-operable and unfinished inspector actions remain di
   await expect(inspector.getByRole('button', { name: /Copy to folder/ })).toBeDisabled()
   await expect(inspector.getByRole('button', { name: /Move to Trash/ })).toBeDisabled()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(560)
+})
+
+test('desktop gallery keeps Tk poster geometry while its results pane scrolls independently', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1108, height: 710 })
+  await page.emulateMedia({ colorScheme: 'light' })
+  await page.goto('/')
+  const main = page.getByRole('main')
+  const grid = main.getByRole('list', { name: 'Cover grid' })
+  await expect(grid.getByRole('button')).toHaveCount(8)
+  const posters = grid.locator('img')
+  const frames = await posters.evaluateAll(images => images.map(image => {
+    const { x, y, width, height } = image.getBoundingClientRect()
+    return { x, y, width, height }
+  }))
+  expect(frames.every(({ width, height }) => width === 122 && height === 168)).toBe(true)
+  expect(frames.slice(0, 4).map(({ x }) => x)).toEqual([209, 349, 489, 629])
+  expect(frames[0]?.y).toBeCloseTo(181, 0)
+  expect((frames[4]?.y ?? 0) - (frames[0]?.y ?? 0)).toBe(258)
+  await expect(main.getByRole('heading', { name: 'All files' })).toHaveCSS('font-size', '30px')
+  await expect(grid.getByRole('button').first()).toHaveAccessibleName(/A Signal in Winter/)
+  await expect(grid.locator('strong').first()).toHaveCSS('text-overflow', 'ellipsis')
+  await expect(page.locator('aside')).toHaveCSS('background-color', 'rgb(238, 244, 251)')
+  await expect(page.getByRole('region', { name: 'File Info' })).toHaveCSS('background-color', 'rgb(248, 250, 253)')
+
+  await posters.evaluateAll(images => Promise.all(images.map(image => (image as HTMLImageElement).decode())))
+  await page.screenshot({ path: testInfo.outputPath('snapshot-desktop-gallery-1108.png'), animations: 'disabled' })
+
+  // A short desktop window exercises wheel overflow without enlarging the fixture.
+  await page.setViewportSize({ width: 1108, height: 500 })
+  const banner = page.getByRole('banner')
+  const headerBefore = await banner.boundingBox()
+  const last = grid.getByRole('button').last()
+  await grid.getByRole('button').first().hover()
+  await page.mouse.wheel(0, 900)
+  await expect.poll(async () => (await last.boundingBox())!.y + (await last.boundingBox())!.height)
+    .toBeLessThanOrEqual((await page.getByRole('contentinfo').boundingBox())!.y)
+  const lastFrame = (await last.boundingBox())!
+  const footerFrame = (await page.getByRole('contentinfo').boundingBox())!
+  expect(lastFrame.y + lastFrame.height).toBeLessThanOrEqual(footerFrame.y)
+  expect(await banner.boundingBox()).toEqual(headerBefore)
+  await last.focus()
+  await page.keyboard.press('Home')
+  await expect(grid.getByRole('button').first()).toBeFocused()
 })

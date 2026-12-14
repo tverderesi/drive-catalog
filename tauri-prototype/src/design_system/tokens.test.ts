@@ -23,8 +23,10 @@ for (const mode of ['light', 'dark'] as const) {
     assert.ok(palette, 'Missing ' + mode + ' palette')
     for (const [text, surface] of [
       ['foreground', 'background'], ['foreground', 'card'], ['foreground', 'secondary'],
+      ['foreground', 'library-rail-surface'], ['foreground', 'library-inspector-surface'],
       ['muted-foreground', 'background'], ['muted-foreground', 'card'], ['muted-foreground', 'secondary'],
-      ['primary-foreground', 'primary'],
+      ['muted-foreground', 'library-rail-surface'], ['muted-foreground', 'library-inspector-surface'],
+      ['muted-foreground', 'library-footer-surface'], ['primary-foreground', 'primary'],
     ] as const) assert.ok(contrast(palette, text, surface) >= 4.5, mode + ': ' + text + '/' + surface)
     for (const surface of ['background', 'card', 'secondary']) {
       assert.ok(contrast(palette, 'ring', surface) >= 3, mode + ': focus/' + surface)
