@@ -5,6 +5,11 @@ import { translationsReady } from './shared/i18n.ts'
 import './design_system/theme.css'
 
 const client = new QueryClient()
+if (import.meta.env.VITE_PARITY_CAPTURE === '1') {
+  const { markNativeFrameWhenReady } = await import('./shared/parity-capture.ts')
+  markNativeFrameWhenReady()
+}
+
 await translationsReady
 const CatalogRoute = await resolveRoute(window.location.pathname)
 createRoot(document.getElementById('root')!).render(

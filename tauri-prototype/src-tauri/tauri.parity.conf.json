@@ -1,0 +1,9 @@
+{
+  "app": {
+    "windows": [{
+      "label": "main", "title": "Drive Catalog Native Parity Fixture",
+      "width": 1108, "height": 710, "x": 24, "y": 24,
+      "resizable": false, "decorations": false
+    }]
+  }
+}

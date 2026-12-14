@@ -36,3 +36,14 @@ A one-channel pixel difference or mismatched dimensions exits 1. An unreadable
 or non-PNG input exits 2. Keep the Tk app and current release intact until
 matched native reference pairs actually pass; no approved native parity
 baseline is tracked yet.
+
+## First paired run: Linux native cover grid
+
+The branch-only `Tauri native visual parity` workflow opens the real Tk window
+and a real GTK/WebKit Tauri window on the same Xvfb display. Both read the same
+eight fictional titles, drive labels and canonical poster fixtures. The first
+state is the populated unselected cover grid at 1108 × 710. Tauri waits for
+fonts and local artwork before signalling readiness. Screenshot mismatch fails
+this dedicated workflow; the artifact holds the two original PNGs, the diff
+and the numeric report. This is Linux evidence only, not a Mac/Windows pass.
+No distributable installer is built.

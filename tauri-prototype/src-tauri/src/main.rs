@@ -3,9 +3,19 @@
 mod catalog;
 mod delivery;
 
+#[cfg(feature = "parity-capture")]
+#[tauri::command]
+fn parity_visual_ready() {
+    use std::io::Write;
+    println!("DRIVE_CATALOG_NATIVE_FRAME_READY");
+    let _ = std::io::stdout().flush();
+}
+
 fn main() {
-    tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![delivery::read_fixture_catalog])
-        .run(tauri::generate_context!())
-        .expect("could not open the Drive Catalog prototype");
+    let builder = tauri::Builder::default();
+    #[cfg(feature = "parity-capture")]
+    let builder = builder.invoke_handler(tauri::generate_handler![delivery::read_fixture_catalog, parity_visual_ready]);
+    #[cfg(not(feature = "parity-capture"))]
+    let builder = builder.invoke_handler(tauri::generate_handler![delivery::read_fixture_catalog]);
+    builder.run(tauri::generate_context!()).expect("could not open the Drive Catalog prototype");
 }

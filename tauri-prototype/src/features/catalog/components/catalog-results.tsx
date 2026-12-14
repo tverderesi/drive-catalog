@@ -21,7 +21,7 @@ export function CatalogResults() {
   }
   if (entries.length === 0) return <p role="status">{t('empty')}</p>
 
-  return <KeyboardGrid aria-label={t('covers')} className="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-3">
+  return <KeyboardGrid data-catalog-populated="" aria-label={t('covers')} className="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-3">
     {entries.map(entry => <li key={entry.id} className="min-w-0">
       <button id={coverDomId(entry.id)} type="button" data-grid-keyboard aria-pressed={selected?.id === entry.id}
         className="grid h-full w-full min-w-0 content-start gap-1 rounded-xl p-2 text-start hover:bg-muted aria-pressed:bg-secondary"

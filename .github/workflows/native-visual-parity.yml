@@ -1,0 +1,58 @@
+name: Tauri native visual parity
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [tauri-rewrite]
+    paths:
+      - '.github/workflows/native-visual-parity.yml'
+      - 'tauri-prototype/scripts/capture-native-parity.sh'
+      - 'tauri-prototype/scripts/capture-tk-parity.py'
+
+permissions:
+  contents: read
+
+jobs:
+  linux-native-reference:
+    if: github.ref == 'refs/heads/tauri-rewrite'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+      - name: Install native Tk and WebKitGTK test prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-tk python3-venv xvfb xauth imagemagick xdotool \
+            libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
+          python3 -m venv "$RUNNER_TEMP/parity"
+          "$RUNNER_TEMP/parity/bin/python" -m pip install Pillow==12.2.0
+          npm install --global pnpm@10.33.2
+      - name: Build the isolated native Tauri fixture
+        working-directory: tauri-prototype
+        env:
+          VITE_PARITY_CAPTURE: '1'
+          CARGO_PROFILE_DEV_DEBUG: '0'
+        run: |
+          pnpm install --frozen-lockfile --ignore-scripts
+          pnpm tauri build --debug --no-bundle --features parity-capture --config "$PWD/src-tauri/tauri.parity.conf.json"
+      - name: Compare matched native screenshots (exact RGBA)
+        env:
+          GDK_BACKEND: x11
+          GDK_SCALE: '1'
+          GDK_DPI_SCALE: '1'
+          GTK_THEME: Adwaita
+          LC_ALL: C.UTF-8
+          WEBKIT_DISABLE_DMABUF_RENDERER: '1'
+        run: |
+          PYTHON="$RUNNER_TEMP/parity/bin/python" xvfb-run -a -s '-screen 0 1440x900x24 -dpi 96' \
+            bash tauri-prototype/scripts/capture-native-parity.sh "$RUNNER_TEMP/parity-result"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        if: always()
+        with:
+          name: native-linux-fixture-parity
+          path: ${{ runner.temp }}/parity-result/
+          if-no-files-found: ignore
+          retention-days: 7
