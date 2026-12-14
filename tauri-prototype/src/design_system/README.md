@@ -10,9 +10,11 @@ the cover art. It is a starting system, not a visual-parity claim.
   radius and motion tokens. Tailwind's spacing scale supplies layout rhythm
   (4 px base) and typographic utilities; the app uses the system font. Add a
   semantic token before putting recurring colors or radii in features.
-- **Primitives**: vendored shadcn/ui Button, Badge, Card, Input, Label and Native
-  Select. Keep focus visible for keyboard use; include text or an accessible
-  name for interactive controls. Use the native select for simple lists.
+- **Primitives**: vendored shadcn/ui Button, Badge, Card, Input, Label and select
+  styling. The Native Select adapter composes `@tverderesi/tessellate/select`
+  with the app’s existing frame, chevron and option styles. Keep focus visible
+  for keyboard use and give interactive controls an accessible name. Use the
+  native select for simple lists.
 - **Composition**: feature components express layout with standard Tailwind utilities; they do not own stylesheets. Shared variants and tokens take precedence over one-off customization.
   The design system cannot import a feature or transport adapter. Primitive
   APIs carry presentation variants, never scanning or catalog state.
