@@ -5,6 +5,12 @@ test('capture real fixture screens for visual review', async ({ page }, testInfo
   await page.goto('/')
   const covers = page.getByRole('list', { name: 'Cover grid' })
   await expect(covers.getByRole('button')).toHaveCount(8)
+  const posters = covers.locator('img[alt=""]')
+  await expect(posters).toHaveCount(8)
+  await expect.poll(() => posters.evaluateAll(images => images.every(
+    img => img instanceof HTMLImageElement && img.complete && img.naturalWidth === 122,
+  ))).toBe(true)
+  expect(await posters.evaluateAll(images => new Set(images.map(img => img.getAttribute('src'))).size)).toBe(8)
   await covers.getByRole('button', { name: /Night Bus/ }).click()
   await expect(page.getByRole('region', { name: 'File Info' })).toContainText('Night Bus')
   await page.screenshot({ path: testInfo.outputPath('snapshot-cover-grid.png'), fullPage: true, animations: 'disabled' })

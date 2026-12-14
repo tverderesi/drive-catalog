@@ -147,10 +147,10 @@ export default function DesignSystemPage() {
             </Card>
           </div>
           <div role="group" aria-label="Cover placeholder variants" className="grid max-w-md grid-cols-2 gap-3 sm:grid-cols-4">
-            <CoverPlaceholder title="Night Bus" tone="blue" />
-            <CoverPlaceholder title="Still Water" tone="green" />
-            <CoverPlaceholder title="Orbital Garden" tone="violet" />
-            <CoverPlaceholder title="Afterimage" tone="amber" />
+            <figure className="grid gap-1 text-xs text-muted-foreground"><CoverPlaceholder artKey="Night Bus" tone="blue" /><figcaption>Night Bus</figcaption></figure>
+            <figure className="grid gap-1 text-xs text-muted-foreground"><CoverPlaceholder artKey="Still Water" tone="green" /><figcaption>Still Water</figcaption></figure>
+            <figure className="grid gap-1 text-xs text-muted-foreground"><CoverPlaceholder artKey="Orbital Garden" tone="violet" /><figcaption>Orbital Garden</figcaption></figure>
+            <figure className="grid gap-1 text-xs text-muted-foreground"><CoverPlaceholder artKey="Afterimage" tone="amber" /><figcaption>Afterimage</figcaption></figure>
           </div>
           <KeyboardGrid aria-label="Example keyboard grid" className="grid grid-cols-3 gap-2">
             {['One', 'Two', 'Three', 'Four', 'Five', 'Six'].map(label => <li key={label}>

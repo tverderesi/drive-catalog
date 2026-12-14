@@ -21,7 +21,7 @@ export function CatalogResults() {
       <button type="button" data-grid-keyboard aria-pressed={selected?.id === entry.id}
         className="grid h-full w-full min-w-0 content-start gap-1 rounded-xl p-2 text-start hover:bg-muted aria-pressed:bg-secondary"
         onClick={() => setSelection(entry.id)}>
-        <CoverPlaceholder title={entry.title} tone={entry.palette} />
+        <CoverPlaceholder artKey={entry.id} tone={entry.palette} />
         <strong className="break-words">{entry.title} ({entry.year})</strong>
         <span className="text-sm text-muted-foreground">{entry.creator}</span>
         <span className="flex items-center gap-1 text-sm text-muted-foreground">

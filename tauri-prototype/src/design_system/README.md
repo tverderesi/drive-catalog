@@ -51,3 +51,11 @@ injected and cannot do work on its own. The contrast test covers semantic
 foreground and focus tokens. Playwright checks initial focus, Escape, choice
 activation, tabs, menus, and the reusable controls. These are targeted checks,
 not a full accessibility audit or evidence of a native desktop launch.
+
+## Original placeholder artwork
+
+`artwork/` contains output from the Tkinter app's original geometric poster
+renderer. Rebuild them with `python3 scripts/generate-classic-artwork.py`
+from the Tauri prototype directory (requires Pillow). Tauri ships the pixels
+locally and picks a stable variant; it does not run Python or fetch artwork at
+runtime. Covers are decorative and the grid captions identify the item.
