@@ -1,0 +1,62 @@
+name: Tauri Mac prototype ZIP
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [tauri-rewrite]
+    paths:
+      - '.github/workflows/tauri-mac-prototype.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  mac-apple-silicon:
+    if: github.ref == 'refs/heads/tauri-rewrite'
+    runs-on: macos-15
+    defaults:
+      run:
+        working-directory: tauri-prototype
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24'
+      - run: npm install --global pnpm@10.33.2
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Build the standalone app without release credentials
+        run: |
+          test "$(uname -m)" = arm64
+          pnpm tauri build --ci --bundles app --config '{"bundle":{"active":true,"macOS":{"signingIdentity":"-"}}}'
+      - name: Verify architecture, bundle identity and signature
+        run: |
+          app="src-tauri/target/release/bundle/macos/Drive Catalog Prototype.app"
+          plist="$app/Contents/Info.plist"
+          exe="$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$plist")"
+          test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$plist")" = dev.tverderesi.drivecatalog.prototype
+          test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$plist")" = 0.1.0
+          test "$(lipo -archs "$app/Contents/MacOS/$exe")" = arm64
+          codesign --verify --deep --strict "$app"
+          codesign -dv --verbose=2 "$app" 2>&1 | grep -F 'Signature=adhoc'
+          "$app/Contents/MacOS/$exe" >"$RUNNER_TEMP/tauri-launch.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          sleep 6
+          if ! kill -0 "$pid" 2>/dev/null; then
+            cat "$RUNNER_TEMP/tauri-launch.log"
+            exit 1
+          fi
+      - name: ZIP the verified application
+        run: |
+          name=Drive-Catalog-Tauri-macOS-arm64.zip
+          ditto -c -k --sequesterRsrc --keepParent "src-tauri/target/release/bundle/macos/Drive Catalog Prototype.app" "$RUNNER_TEMP/$name"
+          cd "$RUNNER_TEMP"
+          shasum -a 256 "$name" > "$name.sha256"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: Drive-Catalog-Tauri-macOS-arm64
+          path: |
+            ${{ runner.temp }}/Drive-Catalog-Tauri-macOS-arm64.zip
+            ${{ runner.temp }}/Drive-Catalog-Tauri-macOS-arm64.zip.sha256
+          if-no-files-found: error
+          retention-days: 7
