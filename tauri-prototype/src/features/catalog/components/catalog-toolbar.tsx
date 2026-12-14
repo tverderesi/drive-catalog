@@ -1,4 +1,3 @@
-import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Badge } from '../../../design_system/ui/badge.tsx'
 import { CommandPalette } from '../../../design_system/ui/command-palette.tsx'
@@ -6,21 +5,20 @@ import { Input } from '../../../design_system/ui/input.tsx'
 import { Label } from '../../../design_system/ui/label.tsx'
 import { NativeSelect, NativeSelectOption } from '../../../design_system/ui/native-select.tsx'
 import { useCatalogContext } from '../context/catalog-context.tsx'
-import { catalogFilters } from '../entities/catalog.ts'
+import { scoreCatalogSearch } from '../entities/catalog.ts'
 
 const languageNames = { en: 'English', 'pt-BR': 'Português (Brasil)', es: 'Español' }
 
 export function CatalogToolbar() {
   const { t, i18n } = useTranslation()
-  const { search, setSearch, setFilter, sort, setSort } = useCatalogContext()
-  const searchInput = useRef<HTMLInputElement>(null)
+  const { search, setSearch, sort, setSort, inventory, revealEntry } = useCatalogContext()
   return <header className="space-y-3">
     <Badge variant="secondary">{t('readOnly')}</Badge>
     <h1 className="text-3xl font-bold tracking-tight md:text-4xl">{t('covers')}</h1>
     <div className="flex flex-wrap items-end gap-3">
       <div className="grid w-full gap-2 sm:w-60">
         <Label htmlFor="catalog-search">{t('search')}</Label>
-        <Input ref={searchInput} id="catalog-search" type="search" value={search}
+        <Input id="catalog-search" type="search" value={search}
           onChange={event => setSearch(event.target.value)} placeholder={t('searchHint')} />
       </div>
       <div className="grid gap-2">
@@ -40,14 +38,16 @@ export function CatalogToolbar() {
           ))}
         </NativeSelect>
       </div>
-      <CommandPalette labels={{ title: t('commands'), description: t('commandDescription'),
-        input: t('commandSearch'), empty: t('commandEmpty'), close: t('close') }}
-        actions={[
-          { id: 'search', label: t('search'), run: () => searchInput.current?.focus() },
-          ...catalogFilters.map(kind => ({ id: kind, label: t(kind + 'Filter'), run: () => setFilter(kind) })),
-          { id: 'sortTitle', label: t('titleSort'), run: () => setSort('title') },
-          { id: 'sortYear', label: t('yearSort'), run: () => setSort('year') },
-        ]} />
+      <CommandPalette labels={{ title: t('askCatalog'), description: t('askDescription'),
+        input: t('askHint'), empty: t('empty'), close: t('close') }}
+        filter={(_value, phrase, keywords) => scoreCatalogSearch(phrase, keywords ?? [], i18n.language)}
+        actions={inventory.map(entry => ({
+          id: entry.id,
+          label: `${entry.title} (${entry.year})`,
+          detail: entry.drive,
+          keywords: [entry.title, entry.creator, entry.drive, String(entry.year)],
+          run: () => revealEntry(entry.id),
+        }))} />
     </div>
   </header>
 }

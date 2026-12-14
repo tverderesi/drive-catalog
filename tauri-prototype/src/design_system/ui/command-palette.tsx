@@ -1,12 +1,14 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ComponentProps } from 'react'
 import { Button } from './button.tsx'
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from './command.tsx'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from './dialog.tsx'
 
-type Action = { id: string; label: string; run: () => void }
+type Action = { id: string; label: string; detail?: string; keywords?: string[]; run: () => void }
 type Labels = { title: string; description: string; input: string; empty: string; close: string }
 
-export function CommandPalette({ actions, labels }: { actions: readonly Action[]; labels: Labels }) {
+export function CommandPalette({ actions, labels, filter }: {
+  actions: readonly Action[]; labels: Labels; filter?: ComponentProps<typeof Command>['filter'];
+}) {
   const [open, setOpen] = useState(false)
   const previousFocus = useRef<HTMLElement | null>(null)
   const input = useRef<HTMLInputElement>(null)
@@ -49,12 +51,15 @@ export function CommandPalette({ actions, labels }: { actions: readonly Action[]
           <DialogClose asChild><Button type="button" size="sm" variant="ghost">{labels.close}</Button></DialogClose>
         </div>
         <DialogDescription className="sr-only">{labels.description}</DialogDescription>
-        <Command label={labels.input}>
+        <Command label={labels.input} filter={filter}>
           <CommandInput ref={input} aria-label={labels.input} placeholder={labels.input} />
           <CommandList>
             <CommandEmpty>{labels.empty}</CommandEmpty>
-            {actions.map(item => <CommandItem key={item.id} value={item.id} keywords={[item.label]}
-              onSelect={() => { action.current = item.run; setOpen(false) }}>{item.label}</CommandItem>)}
+            {actions.map(item => <CommandItem key={item.id} value={item.id} keywords={[item.label, ...(item.keywords ?? [])]}
+              onSelect={() => { action.current = item.run; setOpen(false) }}>
+              <span>{item.label}</span>
+              {item.detail && <span className="ms-auto text-xs text-muted-foreground">{item.detail}</span>}
+            </CommandItem>)}
           </CommandList>
         </Command>
       </DialogContent>

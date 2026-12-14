@@ -1,6 +1,9 @@
 {
   "allFilter": "All media",
   "appTitle": "Drive Catalog",
+  "askCatalog": "Search / Ask Catalog",
+  "askDescription": "Find media by title, creator, or drive. Questions such as “Where is Night Bus?” stay on this device.",
+  "askHint": "Title, drive, or “Where is…?”",
   "close": "Close",
   "commandDescription": "Search and run a catalog command.",
   "commandEmpty": "No matching commands.",

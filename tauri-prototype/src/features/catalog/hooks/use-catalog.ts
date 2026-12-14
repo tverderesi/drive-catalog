@@ -9,8 +9,19 @@ export function useCatalog(locale: string) {
   const [filter, setFilter] = useState<Filter>('all')
   const [sort, setSort] = useState<Sort>('title')
   const [selection, setSelection] = useState<string>()
-  const entries = visibleEntries(query.data ?? [], search, filter, sort, locale)
+  const [reveal, setReveal] = useState<{ id: string }>()
+  const inventory = query.data ?? []
+  const entries = visibleEntries(inventory, search, filter, sort, locale)
+
+  function revealEntry(id: string) {
+    setSearch('')
+    setFilter('all')
+    setSelection(id)
+    setReveal({ id })
+  }
+
   return {
+    inventory, reveal, revealEntry,
     entries, selected: entries.find(entry => entry.id === selection), setSelection,
     search, setSearch, filter, setFilter, sort, setSort,
     state: query.status, retry: query.refetch,

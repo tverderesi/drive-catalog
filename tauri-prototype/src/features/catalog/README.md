@@ -21,8 +21,7 @@ modify, or connect to a real catalog. No paths or credentials cross the bridge.
 2. Search, filter, and sort project the catalog without changing its entries.
    An inspected item hidden by a filter also disappears from the inspector.
 3. Arrow/Home/End move focus within covers without opening one. Enter activates
-   the focused card. The command palette can focus search or change filter/sort;
-   its generic input and focus behavior belong to the design system.
+   the focused card. The Search / Ask Catalog palette searches the full fixture by title, creator, or drive, and accepts simple location questions in each app language. Choosing a result clears filters, brings the cover into focus, and opens its details. The generic input and focus behavior belong to the design system; no model or network is involved.
 4. Local catalog metadata and media are never touched. Titles from fixture data
    remain authored content when the interface language changes.
 

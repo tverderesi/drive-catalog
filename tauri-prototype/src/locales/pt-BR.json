@@ -1,6 +1,9 @@
 {
   "allFilter": "Todas as mídias",
   "appTitle": "Drive Catalog",
+  "askCatalog": "Buscar / Consultar catálogo",
+  "askDescription": "Encontre mídias por título, criador ou unidade. Perguntas como “Onde está Night Bus?” ficam neste dispositivo.",
+  "askHint": "Título, unidade ou “Onde está…?”",
   "close": "Fechar",
   "commandDescription": "Busque e execute um comando do catálogo.",
   "commandEmpty": "Nenhum comando encontrado.",

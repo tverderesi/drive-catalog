@@ -30,3 +30,17 @@ export function visibleEntries(items: readonly CatalogEntry[], query: string, fi
     .sort((left, right) => (sort === 'year' ? right.year - left.year : 0) ||
       names.compare(left.title, right.title) || left.id.localeCompare(right.id))
 }
+
+/** Local title/drive discovery, including explicit location-style questions. */
+export function scoreCatalogSearch(query: string, keywords: readonly string[], locale: string): number {
+  const term = normalize(query, locale).replace(/^[¿¡]+/u, '')
+    .replace(/^(?:where is|where's|where can i find|which drive has|onde esta|em qual unidade esta|donde esta|en que unidad esta)\s+/u, '')
+    .replace(/[?!.]+$/u, '').trim()
+  if (!term) return 1
+  const values = keywords.map(keyword => normalize(keyword, locale))
+  if (values.some(value => value === term)) return 1
+  if (values.some(value => value.startsWith(term))) return 0.85
+  return values.some(value => value.includes(term)) ? 0.6 : 0
+}
+
+export const coverDomId = (id: string) => 'catalog-cover-' + encodeURIComponent(id)
