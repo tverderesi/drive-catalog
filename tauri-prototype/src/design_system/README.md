@@ -71,12 +71,12 @@ each rail group keeps independent keyboard-operable pressed states. Compare
 the real catalog at wide and narrow widths before calling the look finished;
 the Tk default stays the exact native parity reference.
 
-## System appearance
+## Appearance
 
-The catalog and kitchen sink follow the OS appearance through
-`prefers-color-scheme`. The Tauri window leaves its theme unset so the host
-can follow the system. There is no separate toggle or stored preference.
-Only color tokens change: layout, cover artwork, routing, catalog selection
-and focus are unchanged. The contrast test checks both palettes and the
-browser test simulates live dark → light → dark with an episode selected.
-Browser emulation is not a native macOS or Windows appearance smoke test.
+The toolbar offers System (default), Light, and Dark. The choice is stored
+locally and applied before React renders, with System resolved from the
+WebView's color-scheme preference. A manual choice ignores OS changes;
+selecting System again immediately takes on the current preference. The
+Tauri title bar itself is OS-managed. Layout, artwork, selection and keyboard
+focus stay unchanged. Browser checks cover both palettes, selection
+preservation, manual overrides across reload, and returning to System.

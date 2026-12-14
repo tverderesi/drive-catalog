@@ -1,5 +1,6 @@
-import { Ellipsis, PanelLeft, PanelRight, Search } from 'lucide-react'
+import { Ellipsis, PanelLeft, PanelRight, Search, SunMoon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { appearances, isAppearance, setAppearance, useAppearance } from '../../../design_system/appearance.ts'
 import { Button } from '../../../design_system/ui/button.tsx'
 import { CommandPalette } from '../../../design_system/ui/command-palette.tsx'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem,
@@ -16,6 +17,8 @@ export function CatalogToolbar({ inspectorVisible, onToggleInspector, dock, onDo
 }) {
   const { t, i18n } = useTranslation()
   const { search, setSearch, inventory, revealEntry } = useCatalogContext()
+  const appearance = useAppearance()
+  const appearanceLabels = { system: t('appearanceSystem'), light: t('appearanceLight'), dark: t('appearanceDark') }
   const InspectorIcon = dock === 'left' ? PanelLeft : PanelRight
   return <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-border/75 bg-background px-4 py-2">
     <div className="text-base font-semibold tracking-tight">{t('appTitle')}</div>
@@ -37,6 +40,22 @@ export function CatalogToolbar({ inspectorVisible, onToggleInspector, dock, onDo
           run: () => revealEntry(entry.id),
         }))} />
       <div className="flex items-center gap-0.5 border-s border-border/75 ps-1.5">
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button type="button" variant="ghost" size="icon-sm" aria-label={t('appearance')} title={t('appearance')}>
+              <SunMoon aria-hidden="true" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuRadioGroup value={appearance} onValueChange={value => {
+              if (isAppearance(value)) setAppearance(value)
+            }}>
+              {appearances.map(mode => <DropdownMenuRadioItem key={mode} value={mode}>
+                {appearanceLabels[mode]}
+              </DropdownMenuRadioItem>)}
+            </DropdownMenuRadioGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
         <Button type="button" variant="ghost" size="icon-sm" aria-expanded={inspectorVisible}
           aria-controls={inspectorVisible ? 'selected-file-inspector' : undefined}
           aria-label={t(inspectorVisible ? 'hideInspector' : 'showInspector')}

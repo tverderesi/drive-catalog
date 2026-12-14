@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "tw-animate-css";
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 @theme inline {
   --color-background: var(--background);
@@ -46,7 +47,7 @@
 
 @layer base {
   :root {
-    color-scheme: light dark;
+    color-scheme: light;
     font: 15px/1.45 system-ui, sans-serif;
     color: var(--foreground);
     background: var(--background);
@@ -62,19 +63,18 @@
   }
 }
 
-/* The desktop WebView supplies the OS preference; no app setting or restart. */
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #171c26;
-    --foreground: #e5eaf4;
-    --card: #1e2532;
-    --primary: #9db4ff;
-    --primary-foreground: #141e36;
-    --secondary: #2a4164;
-    --muted-foreground: #b1bfd4;
-    --border: #3a475b;
-    --input: #687992;
-    --ring: #acc0ff;
-    --destructive: #b83547;
-  }
+/* Appearance is resolved before the first React render. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --background: #171c26;
+  --foreground: #e5eaf4;
+  --card: #1e2532;
+  --primary: #9db4ff;
+  --primary-foreground: #141e36;
+  --secondary: #2a4164;
+  --muted-foreground: #b1bfd4;
+  --border: #3a475b;
+  --input: #687992;
+  --ring: #acc0ff;
+  --destructive: #b83547;
 }

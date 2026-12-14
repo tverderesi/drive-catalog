@@ -49,3 +49,27 @@ test('follows system appearance without losing the open episode or keyboard focu
   await expect(page.getByRole('region', { name: 'File Info' })).toContainText('After the Ash')
   await page.screenshot({ path: testInfo.outputPath('snapshot-system-dark.png'), fullPage: true, animations: 'disabled' })
 })
+
+test('appearance overrides persist and System resumes following the OS', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await page.goto('/')
+  const root = page.locator('html')
+  const button = page.getByRole('button', { name: 'Appearance', exact: true })
+  await expect(root).toHaveAttribute('data-theme', 'dark')
+  async function choose(mode: 'System' | 'Light' | 'Dark') {
+    await button.click()
+    await page.getByRole('menuitemradio', { name: mode, exact: true }).click()
+    await expect(button).toBeFocused()
+  }
+  await choose('Light')
+  await expect(root).toHaveAttribute('data-theme', 'light')
+  await page.reload()
+  await expect(root).toHaveAttribute('data-theme', 'light')
+  await choose('Dark')
+  await page.emulateMedia({ colorScheme: 'light' })
+  await expect(root).toHaveAttribute('data-theme', 'dark')
+  await choose('System')
+  await expect(root).toHaveAttribute('data-theme', 'light')
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await expect(root).toHaveAttribute('data-theme', 'dark')
+})

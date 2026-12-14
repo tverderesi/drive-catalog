@@ -18,7 +18,7 @@ function contrast(palette: string, first: string, second: string) {
 }
 for (const mode of ['light', 'dark'] as const) {
   test(mode + ' text, selection and focus meet the contrast floor', () => {
-    const source = mode === 'dark' ? css.split('@media (prefers-color-scheme: dark)')[1] : css
+    const source = mode === 'dark' ? css.split(':root[data-theme="dark"]')[1]?.replace(/^\s*\{/, ':root {') : css
     const palette = source?.match(/:root\s*\{([^}]+)\}/)?.[1]
     assert.ok(palette, 'Missing ' + mode + ' palette')
     for (const [text, surface] of [

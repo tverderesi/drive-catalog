@@ -6,6 +6,7 @@ on:
     branches: [tauri-rewrite]
     paths:
       - '.github/workflows/tauri-mac-prototype.yml'
+      - 'tauri-prototype/src/design_system/appearance.ts'
 
 permissions:
   contents: read
