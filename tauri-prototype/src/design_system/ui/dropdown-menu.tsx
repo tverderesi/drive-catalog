@@ -1,7 +1,7 @@
 import * as React from "react"
 import { cn } from "../cn.ts"
 import { CheckIcon, ChevronRightIcon, CircleIcon } from "lucide-react"
-import * as DropdownMenuPrimitive from "@radix-ui/react-dropdown-menu"
+import * as DropdownMenuPrimitive from "@tverderesi/tessellate/dropdown-menu"
 
 function DropdownMenu({
   ...props

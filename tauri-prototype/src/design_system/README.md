@@ -30,8 +30,9 @@ the cover art. It is a starting system, not a visual-parity claim.
 Follow up with a screenshot baseline from the approved sketch and native
 WebView review before treating these tokens as final.
 
-Complex primitives include Modal Dialog, Tabs and Dropdown Menu using Radix's
-built-in focus handling, plus a searchable Command Palette using cmdk. Keep
+Modal Dialog, Dropdown Menu and Tabs use Tessellate's unstyled Radix parts
+while Drive retains the portal placement, styles, icons and labels. The searchable
+Command Palette still uses cmdk with the same Radix Dialog implementation. Keep
 command registration and side effects at the feature boundary. The palette owns
 shortcut detection, command filtering, initial focus, Escape, and restoring
 focus; the caller speaks catalog language and supplies the callbacks.
