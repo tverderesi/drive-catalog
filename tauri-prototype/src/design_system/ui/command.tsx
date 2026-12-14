@@ -1,5 +1,5 @@
 import * as React from "react"
-import { Command as CommandPrimitive } from "cmdk"
+import { Command as CommandPrimitive } from "@tverderesi/tessellate/command"
 import { cn } from "../cn.ts"
 import { SearchIcon } from "lucide-react"
 
