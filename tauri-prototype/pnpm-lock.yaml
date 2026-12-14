@@ -44,9 +44,6 @@ importers:
       zod:
         specifier: 4.3.6
         version: 4.3.6
-      '@radix-ui/react-label':
-        specifier: 2.1.7
-        version: 2.1.7(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@radix-ui/react-slot':
         specifier: 1.2.3
         version: 1.2.3(@types/react@19.3.3)(react@19.3.1)
@@ -66,8 +63,8 @@ importers:
         specifier: 1.4.0
         version: 1.4.0
       '@tverderesi/tessellate':
-        specifier: file:vendor/tverderesi-tessellate-0.9.0.tgz
-        version: file:vendor/tverderesi-tessellate-0.9.0.tgz(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: file:vendor/tverderesi-tessellate-0.10.0.tgz
+        version: file:vendor/tverderesi-tessellate-0.10.0.tgz(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
     devDependencies:
       '@eslint/js':
         specifier: 9.39.4
@@ -2311,9 +2308,9 @@ packages:
       react-dom:
         optional: true
 
-  '@tverderesi/tessellate@file:vendor/tverderesi-tessellate-0.9.0.tgz':
-    resolution: {integrity: sha512-XZuzvPWqmLjHlhNFtNMt2J7XlFV+NbdrARZNNeuBjWE7r0qSHT0/+J8fz5M8S/wxgAXO5lFXBg55EFxckjEFPg==, tarball: file:vendor/tverderesi-tessellate-0.9.0.tgz}
-    version: 0.9.0
+  '@tverderesi/tessellate@file:vendor/tverderesi-tessellate-0.10.0.tgz':
+    resolution: {integrity: sha512-4UxXxaIe7EdncKFf4hf4DKm3f52UzeY1grq8at56TCncKpSv17x4XvAu2byojrfMmisjJOFFUwPK9vy/ACy6Kw==, tarball: file:vendor/tverderesi-tessellate-0.10.0.tgz}
+    version: 0.10.0
     engines: {node: '>=20.19.0'}
     peerDependencies:
       react: ^19.0.0
@@ -3588,8 +3585,9 @@ snapshots:
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
 
-  '@tverderesi/tessellate@file:vendor/tverderesi-tessellate-0.9.0.tgz(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@tverderesi/tessellate@file:vendor/tverderesi-tessellate-0.10.0.tgz(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
+      '@radix-ui/react-label': 2.1.7(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@radix-ui/react-slot': 1.5.3(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@radix-ui/react-tooltip': 1.4.4(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react: 19.3.1
