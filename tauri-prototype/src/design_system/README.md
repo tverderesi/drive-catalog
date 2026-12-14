@@ -42,6 +42,11 @@ and Home/End while
 preserving the semantic list, ordinary Tab navigation, and native button
 activation. Focus movement does not activate a card.
 
+Command list semantics use Tessellate Command, and the palette uses the shared
+shortcut/focus hook. Drive Catalog owns the platform shortcut choice, search
+scoring, result actions, styling, and localized labels. The inspector uses a
+Tessellate resize handle; its dock, layout and visibility are app state.
+
 ## Read this first: testable contract
 
 | State | Event | Result |
