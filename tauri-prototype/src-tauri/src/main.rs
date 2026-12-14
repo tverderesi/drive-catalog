@@ -12,6 +12,14 @@ fn parity_visual_ready() {
 }
 
 fn main() {
+    let mut args = std::env::args_os().skip(1);
+    if args.next().as_deref() == Some(std::ffi::OsStr::new("--inspect-tk-backup")) {
+        if delivery::backup_cli::inspect(args).is_err() {
+            eprintln!("Could not inspect the backup. Use --inspect-tk-backup PATH [OFFSET LIMIT [TITLE]].");
+            std::process::exit(2);
+        }
+        return;
+    }
     let builder = tauri::Builder::default();
     #[cfg(feature = "parity-capture")]
     let builder = builder.invoke_handler(tauri::generate_handler![delivery::read_fixture_catalog, parity_visual_ready]);

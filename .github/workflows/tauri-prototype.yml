@@ -49,7 +49,23 @@ jobs:
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - run: pnpm build
       - name: Generate a disposable catalog using the Tk schema
-        run: python3 scripts/create-sqlite-compat-fixture.py "$RUNNER_TEMP/tauri-tk-compat/catalog.sqlite3"
+        run: python3 scripts/create-sqlite-compat-fixture.py "$RUNNER_TEMP/tauri-tk-compat/catalog.sqlite3" "$RUNNER_TEMP/tauri-tk-compat/backup.sqlite3"
       - run: cargo test --manifest-path src-tauri/Cargo.toml
         env:
-          DRIVE_CATALOG_SQLITE_FIXTURE: ${{ runner.temp }}/tauri-tk-compat/catalog.sqlite3
+          DRIVE_CATALOG_SQLITE_FIXTURE: ${{ runner.temp }}/tauri-tk-compat/backup.sqlite3
+      - name: Exercise the native backup entry point
+        run: |
+          set -euo pipefail
+          cargo build --manifest-path src-tauri/Cargo.toml --locked
+          bin=src-tauri/target/debug/drive-catalog-prototype
+          catalog="$RUNNER_TEMP/tauri-tk-compat/catalog.sqlite3"
+          backup="$RUNNER_TEMP/tauri-tk-compat/backup.sqlite3"
+          before="$(shasum -a 256 "$backup")"
+          "$bin" --inspect-tk-backup "$backup" 0 5 edited |
+            python3 -c 'import json, sys; assert json.load(sys.stdin) == [{"drive":"A-SAMPLE","bytes":402,"title":"Edited in Tk"}]'
+          if "$bin" --inspect-tk-backup "$backup" 0 101; then exit 1; fi
+          if "$bin" --inspect-tk-backup "$catalog"; then exit 1; fi
+          test "$before" = "$(shasum -a 256 "$backup")"
+          test ! -e "$backup-wal"
+          test ! -e "$backup-shm"
+          test ! -e "$backup-journal"

@@ -1,4 +1,4 @@
-//! Embedded prototype inventory. Never reads a path, drive, or database.
+//! Embedded prototype inventory and isolated backup read contract.
 pub fn read_fixture() -> Result<serde_json::Value, &'static str> {
     serde_json::from_str(include_str!("../../../fixtures/catalog.json"))
         .map_err(|_| "invalid_fixture")
@@ -26,5 +26,5 @@ mod tests {
     }
 }
 
-#[cfg(test)]
-mod sqlite_compat;
+pub mod backup;
+pub mod sqlite_compat;

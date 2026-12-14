@@ -1,5 +1,6 @@
 """Generate a new catalog for the Tauri/Tk interop test; never overwrite."""
 import json
+import sqlite3
 from contextlib import closing
 from pathlib import Path
 import sys
@@ -31,5 +32,16 @@ def create_fixture(destination):
     repository.update_metadata("A-SAMPLE", "private-folder/episode-two.mkv", {"Title": "Edited in Tk"})
 
 
+def create_backup(source, backup):
+    with backup.open("xb"):
+        pass
+    with closing(open_db(source)) as original, closing(sqlite3.connect(backup)) as destination:
+        original.backup(destination)
+        assert destination.execute("PRAGMA journal_mode = DELETE").fetchone() == ("delete",)
+
+
 if __name__ == "__main__":
-    create_fixture(Path(sys.argv[1]))
+    source = Path(sys.argv[1])
+    create_fixture(source)
+    if len(sys.argv) == 3:
+        create_backup(source, Path(sys.argv[2]))

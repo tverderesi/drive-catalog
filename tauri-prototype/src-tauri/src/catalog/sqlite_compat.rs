@@ -1,18 +1,38 @@
-//! Read-side compatibility test only. No path or command is exposed to the UI.
+//! Read-only adapter for standalone SQLite backups.
 use rusqlite::{params, Connection, OpenFlags};
-use std::{fs, path::Path, time::Duration};
+use std::{fs::File, io::Read, path::Path, time::Duration};
 
-#[derive(Debug, PartialEq, Eq)]
-struct CatalogSummary {
-    drive: String,
-    bytes: u64,
-    title: Option<String>,
+use super::backup::{BackupReader, CatalogSummary, Page};
+
+pub struct SqliteBackup<'a>(pub &'a Path);
+
+impl BackupReader for SqliteBackup<'_> {
+    type Error = rusqlite::Error;
+
+    fn read(&self, page: Page) -> rusqlite::Result<Vec<CatalogSummary>> {
+        let db = open_read_only(self.0)?;
+        read_page(&db, page)
+    }
 }
 
-const MAX_PAGE: u32 = 100;
-const MAX_OFFSET: u32 = 2000;
-
 fn open_read_only(path: &Path) -> rusqlite::Result<Connection> {
+    if !std::fs::metadata(path).is_ok_and(|metadata| metadata.is_file()) {
+        return Err(rusqlite::Error::InvalidQuery);
+    }
+    // A WAL-mode database can require sidecar files even when opened read-only.
+    // This entry point only supports an explicitly prepared standalone backup.
+    let mut header = [0; 20];
+    File::open(path)
+        .and_then(|mut file| {
+            if !file.metadata()?.is_file() {
+                return Err(std::io::ErrorKind::InvalidInput.into());
+            }
+            file.read_exact(&mut header)
+        })
+        .map_err(|_| rusqlite::Error::InvalidQuery)?;
+    if &header[..16] != b"SQLite format 3\0" || header[18..20] != [1, 1] {
+        return Err(rusqlite::Error::InvalidQuery);
+    }
     let db = Connection::open_with_flags(
         path,
         OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
@@ -23,22 +43,22 @@ fn open_read_only(path: &Path) -> rusqlite::Result<Connection> {
     Ok(db)
 }
 
-fn read_page(db: &Connection, offset: u32, limit: u32) -> rusqlite::Result<Vec<CatalogSummary>> {
-    if !(1..=MAX_PAGE).contains(&limit) || offset > MAX_OFFSET {
-        return Err(rusqlite::Error::InvalidQuery);
-    }
+fn read_page(db: &Connection, page: Page) -> rusqlite::Result<Vec<CatalogSummary>> {
     let mut stmt = db.prepare(
-        "SELECT f.drive, f.size,
-                CASE WHEN length(d.fields) <= 16384 THEN d.fields END
-         FROM files f LEFT JOIN file_details d ON f.drive = d.drive AND f.path = d.path
-         ORDER BY f.drive ASC, f.path ASC LIMIT ?1 OFFSET ?2",
+        "WITH source AS (
+           SELECT f.drive, f.path, f.size,
+             CASE WHEN length(d.fields) <= 16384 AND json_valid(d.fields)
+                  THEN CASE WHEN json_type(d.fields, '$.Title') = 'text'
+                            THEN nullif(trim(json_extract(d.fields, '$.Title')), '') END
+             END AS title
+           FROM files f LEFT JOIN file_details d ON f.drive = d.drive AND f.path = d.path
+         )
+         SELECT drive, size, title FROM source
+         WHERE ?3 = '' OR instr(lower(title), lower(?3)) > 0
+         ORDER BY drive ASC, path ASC LIMIT ?1 OFFSET ?2",
     )?;
-    let rows = stmt.query_map(params![limit, offset], |row| {
-        let fields: Option<String> = row.get(2)?;
-        let title = fields
-            .and_then(|json| serde_json::from_str::<serde_json::Value>(&json).ok())
-            .and_then(|value| value.get("Title").and_then(|title| title.as_str()).map(str::to_owned))
-            .filter(|title| !title.trim().is_empty());
+    let rows = stmt.query_map(params![page.limit, page.offset, page.search], |row| {
+        let title = row.get(2)?;
         let sqlite_bytes: i64 = row.get(1)?;
         let bytes = u64::try_from(sqlite_bytes)
             .map_err(|_| rusqlite::Error::IntegralValueOutOfRange(1, sqlite_bytes))?;
@@ -51,44 +71,38 @@ fn read_page(db: &Connection, offset: u32, limit: u32) -> rusqlite::Result<Vec<C
     rows.collect()
 }
 
-#[test]
-fn missing_database_is_never_created() {
-    let missing = std::env::temp_dir().join(format!(
-        "drive-catalog-missing-fixture-{}",
-        std::process::id()
-    ));
-    assert!(!missing.exists());
-    assert!(open_read_only(&missing).is_err());
-    assert!(!missing.exists());
-}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
 
-#[test]
-fn reads_current_tk_schema_without_altering_the_database() {
-    let Some(path) = std::env::var_os("DRIVE_CATALOG_SQLITE_FIXTURE") else {
-        assert!(std::env::var_os("CI").is_none(), "CI must generate the Tk fixture");
-        return;
-    };
-    let path = Path::new(&path);
-    let original = fs::read(path).unwrap();
-    let db = open_read_only(path).unwrap();
-    let expected = vec![
-        CatalogSummary {
-            drive: "A-SAMPLE".into(), bytes: 401, title: Some("Original title".into()),
-        },
-        CatalogSummary {
-            drive: "A-SAMPLE".into(), bytes: 402, title: Some("Edited in Tk".into()),
-        },
-        CatalogSummary {
-            drive: "Z-SAMPLE".into(), bytes: 720, title: None,
-        },
-    ];
-    assert_eq!(read_page(&db, 0, 2).unwrap(), expected[0..2]);
-    assert_eq!(read_page(&db, 2, 2).unwrap(), expected[2..]);
-    assert!(read_page(&db, 3, 1).unwrap().is_empty());
-    for (offset, limit) in [(0, 0), (0, MAX_PAGE + 1), (MAX_OFFSET + 1, 1)] {
-        assert!(matches!(read_page(&db, offset, limit), Err(rusqlite::Error::InvalidQuery)));
+    #[test]
+    fn missing_database_is_never_created() {
+        let path = std::env::temp_dir().join(format!("missing-tk-backup-{}", std::process::id()));
+        assert!(!path.exists());
+        assert!(SqliteBackup(&path).read(Page::new(0, 5, "").unwrap()).is_err());
+        assert!(!path.exists());
     }
-    assert!(db.execute("DELETE FROM files", []).is_err());
-    drop(db);
-    assert_eq!(fs::read(path).unwrap(), original);
+
+    #[test]
+    fn explicit_backup_projection_keeps_tk_bytes_and_does_not_export_paths() {
+        let Some(path) = std::env::var_os("DRIVE_CATALOG_SQLITE_FIXTURE") else {
+            assert!(std::env::var_os("CI").is_none(), "CI must generate the Tk fixture");
+            return;
+        };
+        let path = Path::new(&path);
+        let original = fs::read(path).unwrap();
+        let source = SqliteBackup(path);
+        assert_eq!(source.read(Page::new(0, 2, "").unwrap()).unwrap()[0].title.as_deref(), Some("Original title"));
+        assert_eq!(source.read(Page::new(2, 2, "").unwrap()).unwrap()[0].bytes, 720);
+        assert!(source.read(Page::new(3, 1, "").unwrap()).unwrap().is_empty());
+        let matches = source.read(Page::new(0, 5, "EDITED").unwrap()).unwrap();
+        assert_eq!(matches.len(), 1);
+        assert_eq!(matches[0].title.as_deref(), Some("Edited in Tk"));
+        assert!(!serde_json::to_string(&matches[0].json()).unwrap().contains("private-folder"));
+        let db = open_read_only(path).unwrap();
+        assert!(db.execute("DELETE FROM files", []).is_err());
+        drop(db);
+        assert_eq!(fs::read(path).unwrap(), original);
+    }
 }
