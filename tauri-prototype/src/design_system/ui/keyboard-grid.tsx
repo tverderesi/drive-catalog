@@ -1,5 +1,10 @@
 import type { ComponentProps, KeyboardEvent } from 'react'
 
+export function gridColumnCount(grid: HTMLUListElement) {
+  return Math.max(1, getComputedStyle(grid).gridTemplateColumns
+    .split(' ').filter(width => Number.parseFloat(width) > 0).length)
+}
+
 /** Enhance a visual grid of buttons without replacing native list and Tab semantics. */
 export function KeyboardGrid(props: ComponentProps<'ul'>) {
   function move(event: KeyboardEvent<HTMLUListElement>) {
@@ -7,8 +12,7 @@ export function KeyboardGrid(props: ComponentProps<'ul'>) {
     const actions = event.currentTarget.querySelectorAll<HTMLButtonElement>('button[data-grid-keyboard]')
     const index = Array.from(actions).findIndex(button => button === event.target)
     if (index < 0) return
-    const columns = Math.max(1, getComputedStyle(event.currentTarget).gridTemplateColumns
-      .split(' ').filter(width => Number.parseFloat(width) > 0).length)
+    const columns = gridColumnCount(event.currentTarget)
     let next: number
     switch (event.key) {
       case 'ArrowRight': next = index + 1; break

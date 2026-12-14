@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFileSync } from 'node:fs'
-import { catalogSchema, scoreCatalogSearch, visibleEntries } from './catalog.ts'
+import { catalogSchema, projectForDrive, scoreCatalogSearch, seasonNumbers, visibleEntries } from './catalog.ts'
 
 const fixture = JSON.parse(readFileSync(new URL('../../../../fixtures/catalog.json', import.meta.url), 'utf8'))
 const entries = catalogSchema.parse(fixture)
@@ -26,4 +26,14 @@ test('Ask Catalog matches offline location queries in all three interface langua
   assert.equal(scoreCatalogSearch('¿Dónde está Night Bus?', candidate, 'es'), 1)
   assert.equal(scoreCatalogSearch('archive_01', candidate, 'en'), 1)
   assert.equal(scoreCatalogSearch('another film', candidate, 'en'), 0)
+})
+
+test('a grouped show remains visible on an episode drive and counts only those episodes', () => {
+  const projected = projectForDrive(entries, 'ARCHIVE_02').find(e => e.id === 'caldera')
+  assert.ok(projected?.kind === 'show')
+  assert.deepEqual(projected.episodes.map(episode => episode.title), ['The Quiet Shift'])
+  assert.deepEqual(seasonNumbers(projected.episodes), [1])
+  const show = entries.find(e => e.id === 'caldera')
+  assert.ok(show?.kind === 'show')
+  assert.equal(catalogSchema.safeParse([{...show, episodes: [show.episodes[0], show.episodes[0]]}]).success, false)
 })

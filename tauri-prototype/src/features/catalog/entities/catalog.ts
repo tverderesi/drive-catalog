@@ -1,14 +1,50 @@
 import { z } from 'zod'
 
-const item = z.object({
+const episode = z.object({
+  season: z.number().int().positive(),
+  number: z.number().int().positive(),
+  title: z.string().trim().min(1),
+  drive: z.string().min(1),
+  durationMinutes: z.number().int().positive(),
+  resolution: z.string().min(1),
+  codec: z.string().min(1),
+  overview: z.string().min(1),
+}).strict()
+
+const metadata = z.object({
   id: z.string().min(1),
   title: z.string().trim().min(1),
-  kind: z.enum(['movie', 'show']),
   year: z.number().int().min(1888).max(2200),
   creator: z.string().min(1),
   drive: z.string().min(1),
   palette: z.enum(['violet', 'blue', 'amber', 'green']),
 }).strict()
+
+const episodes = z.array(episode).min(1).max(2000).refine(
+  rows => new Set(rows.map(row => episodeKey(row))).size === rows.length, 'Duplicate season and episode',
+)
+const item = z.discriminatedUnion('kind', [
+  metadata.extend({ kind: z.literal('movie') }),
+  metadata.extend({ kind: z.literal('show'), episodes }),
+])
+
+export type Episode = z.infer<typeof episode>
+export function episodeKey(row: Pick<Episode, 'season' | 'number'>) {
+  return row.season + ':' + row.number
+}
+
+export function projectForDrive(items: readonly CatalogEntry[], drive: string): CatalogEntry[] {
+  if (!drive) return [...items]
+  return items.flatMap<CatalogEntry>(entry => {
+    if (entry.kind === 'movie') return entry.drive === drive ? [entry] : []
+    const episodes = entry.episodes.filter(episode => episode.drive === drive)
+    return episodes.length ? [{ ...entry, drive, episodes }] : []
+  })
+}
+
+export function seasonNumbers(rows: readonly Episode[]) {
+  return [...new Set(rows.map(row => row.season))].sort((a, b) => a - b)
+}
 
 export const catalogSchema = z.array(item).max(2000).refine(
   items => new Set(items.map(entry => entry.id)).size === items.length, 'Duplicate catalog ID',

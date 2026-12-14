@@ -1,10 +1,150 @@
 [
-  {"id":"caldera","title":"Caldera Station","kind":"show","year":2024,"creator":"Mara Quinn","drive":"ARCHIVE_01","palette":"violet"},
-  {"id":"still-water","title":"Still Water","kind":"movie","year":2022,"creator":"R. Vale","drive":"ARCHIVE_02","palette":"blue"},
-  {"id":"night-bus","title":"Night Bus","kind":"movie","year":2025,"creator":"L. Okafor","drive":"ARCHIVE_01","palette":"amber"},
-  {"id":"signal","title":"A Signal in Winter","kind":"show","year":2023,"creator":"R. Ito","drive":"ARCHIVE_02","palette":"green"},
-  {"id":"blue-hour","title":"The Blue Hour","kind":"movie","year":2020,"creator":"A. Reis","drive":"ARCHIVE_01","palette":"blue"},
-  {"id":"orbital","title":"Orbital Garden","kind":"show","year":2026,"creator":"N. Ortiz","drive":"ARCHIVE_03","palette":"green"},
-  {"id":"afterimage","title":"Afterimage","kind":"movie","year":2024,"creator":"S. Rocha","drive":"ARCHIVE_03","palette":"violet"},
-  {"id":"heliograph","title":"Heliograph","kind":"movie","year":2021,"creator":"S. Hsu","drive":"ARCHIVE_02","palette":"amber"}
+  {
+    "id": "caldera",
+    "title": "Caldera Station",
+    "kind": "show",
+    "year": 2024,
+    "creator": "Mara Quinn",
+    "drive": "ARCHIVE_01",
+    "palette": "violet",
+    "episodes": [
+      {
+        "season": 1,
+        "number": 1,
+        "title": "Arrival",
+        "drive": "ARCHIVE_01",
+        "durationMinutes": 43,
+        "resolution": "1920×1080",
+        "codec": "HEVC",
+        "overview": "A technician arrives at a station built inside a dormant volcano."
+      },
+      {
+        "season": 1,
+        "number": 2,
+        "title": "The Quiet Shift",
+        "drive": "ARCHIVE_02",
+        "durationMinutes": 47,
+        "resolution": "1920×1080",
+        "codec": "HEVC",
+        "overview": "A night crew follows a signal through the lower tunnels."
+      },
+      {
+        "season": 2,
+        "number": 1,
+        "title": "After the Ash",
+        "drive": "ARCHIVE_01",
+        "durationMinutes": 45,
+        "resolution": "3840×2160",
+        "codec": "HEVC",
+        "overview": "The station opens its doors after months of isolation."
+      }
+    ]
+  },
+  {
+    "id": "still-water",
+    "title": "Still Water",
+    "kind": "movie",
+    "year": 2022,
+    "creator": "R. Vale",
+    "drive": "ARCHIVE_02",
+    "palette": "blue"
+  },
+  {
+    "id": "night-bus",
+    "title": "Night Bus",
+    "kind": "movie",
+    "year": 2025,
+    "creator": "L. Okafor",
+    "drive": "ARCHIVE_01",
+    "palette": "amber"
+  },
+  {
+    "id": "signal",
+    "title": "A Signal in Winter",
+    "kind": "show",
+    "year": 2023,
+    "creator": "R. Ito",
+    "drive": "ARCHIVE_02",
+    "palette": "green",
+    "episodes": [
+      {
+        "season": 1,
+        "number": 1,
+        "title": "White Noise",
+        "drive": "ARCHIVE_02",
+        "durationMinutes": 50,
+        "resolution": "1920×1080",
+        "codec": "H.264",
+        "overview": "A weather researcher hears a voice in a radio recording."
+      },
+      {
+        "season": 1,
+        "number": 2,
+        "title": "Across the Ice",
+        "drive": "ARCHIVE_03",
+        "durationMinutes": 48,
+        "resolution": "1920×1080",
+        "codec": "HEVC",
+        "overview": "A message leads the team to an abandoned field camp."
+      }
+    ]
+  },
+  {
+    "id": "blue-hour",
+    "title": "The Blue Hour",
+    "kind": "movie",
+    "year": 2020,
+    "creator": "A. Reis",
+    "drive": "ARCHIVE_01",
+    "palette": "blue"
+  },
+  {
+    "id": "orbital",
+    "title": "Orbital Garden",
+    "kind": "show",
+    "year": 2026,
+    "creator": "N. Ortiz",
+    "drive": "ARCHIVE_03",
+    "palette": "green",
+    "episodes": [
+      {
+        "season": 1,
+        "number": 1,
+        "title": "Germination",
+        "drive": "ARCHIVE_03",
+        "durationMinutes": 28,
+        "resolution": "1920×1080",
+        "codec": "HEVC",
+        "overview": "A small greenhouse becomes an experiment in growing food in orbit."
+      },
+      {
+        "season": 2,
+        "number": 1,
+        "title": "Green Orbit",
+        "drive": "ARCHIVE_03",
+        "durationMinutes": 31,
+        "resolution": "3840×2160",
+        "codec": "HEVC",
+        "overview": "A larger crew tries to keep the new orchard alive."
+      }
+    ]
+  },
+  {
+    "id": "afterimage",
+    "title": "Afterimage",
+    "kind": "movie",
+    "year": 2024,
+    "creator": "S. Rocha",
+    "drive": "ARCHIVE_03",
+    "palette": "violet"
+  },
+  {
+    "id": "heliograph",
+    "title": "Heliograph",
+    "kind": "movie",
+    "year": 2021,
+    "creator": "S. Hsu",
+    "drive": "ARCHIVE_02",
+    "palette": "amber"
+  }
 ]

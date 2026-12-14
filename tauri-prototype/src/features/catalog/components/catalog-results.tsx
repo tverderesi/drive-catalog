@@ -1,13 +1,14 @@
-import { useEffect } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { HardDrive } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '../../../design_system/ui/button.tsx'
 import { CoverPlaceholder } from '../../../design_system/ui/cover-placeholder.tsx'
 import { Label } from '../../../design_system/ui/label.tsx'
 import { NativeSelect, NativeSelectOption } from '../../../design_system/ui/native-select.tsx'
-import { KeyboardGrid } from '../../../design_system/ui/keyboard-grid.tsx'
+import { KeyboardGrid, gridColumnCount } from '../../../design_system/ui/keyboard-grid.tsx'
 import { useCatalogContext } from '../context/catalog-context.tsx'
-import { coverDomId } from '../entities/catalog.ts'
+import { coverDomId, seasonNumbers } from '../entities/catalog.ts'
+import { CatalogEpisodeList } from './catalog-episode-list.tsx'
 
 const languageNames = { en: 'English', 'pt-BR': 'Português (Brasil)', es: 'Español' }
 
@@ -44,6 +45,17 @@ export function CatalogResults() {
 function CoverResults() {
   const { t } = useTranslation()
   const { entries, state, retry, selected, setSelection, reveal } = useCatalogContext()
+  const container = useRef<HTMLUListElement>(null)
+  const [columns, setColumns] = useState(1)
+  useEffect(() => {
+    const list = container.current
+    if (!list) return
+    const measure = () => setColumns(gridColumnCount(list))
+    const observer = new ResizeObserver(measure)
+    observer.observe(list)
+    measure()
+    return () => observer.disconnect()
+  }, [state, entries.length])
   useEffect(() => {
     if (reveal) document.getElementById(coverDomId(reveal.id))?.focus()
   }, [reveal])
@@ -55,19 +67,35 @@ function CoverResults() {
   }
   if (entries.length === 0) return <p role="status">{t('empty')}</p>
 
-  return <KeyboardGrid data-catalog-populated="" aria-label={t('covers')} className="grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-3">
-    {entries.map(entry => <li key={entry.id} className="min-w-0">
-      <button id={coverDomId(entry.id)} type="button" data-grid-keyboard aria-pressed={selected?.id === entry.id}
-        className="grid h-full w-full min-w-0 content-start gap-1 rounded-xl p-2 text-start hover:bg-muted aria-pressed:bg-secondary"
-        onClick={() => setSelection(entry.id)}
-        onKeyDown={event => { if (event.key === 'Escape') setSelection(undefined) }}>
-        <CoverPlaceholder artKey={entry.id} tone={entry.palette} />
-        <strong className="break-words">{entry.title} ({entry.year})</strong>
-        <span className="text-sm text-muted-foreground">{entry.creator}</span>
-        <span className="flex items-center gap-1 text-sm text-muted-foreground">
-          <HardDrive aria-hidden="true" className="size-3.5 shrink-0" />{entry.drive}
-        </span>
-      </button>
-    </li>)}
+  const show = selected?.kind === 'show' ? selected : undefined
+  const showIndex = show ? entries.findIndex(entry => entry.id === show.id) : -1
+  const rowEnd = Math.min(entries.length - 1, Math.ceil((showIndex + 1) / columns) * columns - 1)
+
+  return <KeyboardGrid ref={container} data-catalog-populated="" aria-label={t('covers')}
+    className="grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-3">
+    {entries.map((entry, index) => <Fragment key={entry.id}>
+      <li className="min-w-0">
+        <button id={coverDomId(entry.id)} type="button" data-grid-keyboard aria-pressed={selected?.id === entry.id}
+          aria-expanded={entry.kind === 'show' ? show?.id === entry.id : undefined}
+          className="grid h-full w-full min-w-0 content-start gap-1 rounded-xl p-2 text-start hover:bg-muted aria-pressed:bg-secondary"
+          onClick={() => setSelection(entry.kind === 'show' && show?.id === entry.id ? undefined : entry.id)}
+          onKeyDown={event => { if (event.key === 'Escape') setSelection(undefined) }}>
+          <CoverPlaceholder artKey={entry.id} tone={entry.palette} />
+          <strong className="break-words">{entry.title}{entry.kind === 'movie' ? ` (${entry.year})` : ''}</strong>
+          {entry.kind === 'show' ? <span className="grid text-sm text-muted-foreground">
+            <span>{t('seasonCount', { count: seasonNumbers(entry.episodes).length })}</span>
+            <span>{t('episodeCount', { count: entry.episodes.length })}</span>
+          </span> : <>
+            <span className="text-sm text-muted-foreground">{entry.creator}</span>
+            <span className="flex items-center gap-1 text-sm text-muted-foreground">
+              <HardDrive aria-hidden="true" className="size-3.5 shrink-0" />{entry.drive}
+            </span>
+          </>}
+        </button>
+      </li>
+      {show && index === rowEnd && <li className="col-span-full">
+        <CatalogEpisodeList key={show.id} show={show} />
+      </li>}
+    </Fragment>)}
   </KeyboardGrid>
 }

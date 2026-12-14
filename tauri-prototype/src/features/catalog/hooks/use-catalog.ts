@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { visibleEntries, type Filter, type Sort } from '../entities/catalog.ts'
+import { episodeKey, projectForDrive, visibleEntries, type Filter, type Sort } from '../entities/catalog.ts'
 import { readCatalog } from '../services/read-catalog.ts'
 
 export function useCatalog(locale: string) {
@@ -9,10 +9,18 @@ export function useCatalog(locale: string) {
   const [filter, setFilter] = useState<Filter>('all')
   const [driveFilter, setDriveFilter] = useState('')
   const [sort, setSort] = useState<Sort>('title')
-  const [selection, setSelection] = useState<string>()
+  const [selection, setCover] = useState<string>()
+  const [episodeSelection, setEpisodeSelection] = useState<string>()
   const [reveal, setReveal] = useState<{ id: string }>()
   const inventory = query.data ?? []
-  const entries = visibleEntries(driveFilter ? inventory.filter(item => item.drive === driveFilter) : inventory, search, filter, sort, locale)
+  const entries = visibleEntries(projectForDrive(inventory, driveFilter), search, filter, sort, locale)
+  const selected = entries.find(entry => entry.id === selection)
+  const selectedEpisode = selected?.kind === 'show' ? selected.episodes.find(row => episodeKey(row) === episodeSelection) : undefined
+
+  function setSelection(id?: string) {
+    setEpisodeSelection(undefined)
+    setCover(id)
+  }
 
   function revealEntry(id: string) {
     setSearch('')
@@ -24,7 +32,7 @@ export function useCatalog(locale: string) {
 
   return {
     inventory, reveal, revealEntry, driveFilter, setDriveFilter,
-    entries, selected: entries.find(entry => entry.id === selection), setSelection,
+    entries, selected, selectedEpisode, setEpisodeSelection, setSelection,
     search, setSearch, filter, setFilter, sort, setSort,
     state: query.status, retry: query.refetch,
   }

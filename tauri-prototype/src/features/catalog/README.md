@@ -56,3 +56,17 @@ offered when there is no horizontal boundary. File Info shows the selected
 fixture entry. Copy, online lookup and Trash are disabled in the prototype;
 these controls do not act on files. Browser tests drive the real toolbar,
 separator and dialog.
+
+## Fixture episodes: feature map and verification
+
+The Rust fixture adapter emits path-free episode records; the service validates
+them with Zod before they reach the UI. Season/episode pairs are unique within
+a show. The entity projects a show onto the selected drive using the matching
+episodes without mutating the inventory. The catalog hook owns selection;
+components render the inline season filter and read-only inspector. Expansion
+follows the selected cover row, and collapse or a new season clears its
+selection rather than showing stale episode data.
+
+The browser test uses the actual cover grid to open a show, select a season,
+open an episode, read its technical metadata, and collapse the row. The same
+episode fixture seeds native Tk captures. No local media access or edits.

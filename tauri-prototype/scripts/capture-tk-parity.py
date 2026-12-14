@@ -34,17 +34,28 @@ def seed_database(path, entries):
         for entry in entries:
             title = entry["title"]
             show = entry["kind"] == "show"
-            relative = f'TV/{title}/{entry["id"]}.S01E01.mkv' if show else f'Movies/{entry["id"]}.mkv'
-            fields = {"Category": "TV shows" if show else "Movies & videos",
-                      "Title": title, "Date": str(entry["year"]), "Director": entry["creator"]}
+            poster = same_poster(entry)
+            items = entry["episodes"] if show else [None]
             if show:
-                fields.update({"Show": title, "Season": "1", "Episode": "1"})
                 db.execute("INSERT INTO show_details VALUES (?, ?, ?, ?, ?, ?)",
-                           (title.casefold(), title, str(entry["year"]), "", "", same_poster(entry)))
-            db.execute("INSERT INTO files VALUES (?, ?, ?, ?, ?, ?)",
-                       (entry["drive"], relative, 1, relative, 1080, "1080P"))
-            db.execute("INSERT INTO file_details VALUES (?, ?, ?, ?)",
-                       (entry["drive"], relative, json.dumps(fields), same_poster(entry)))
+                           (title.casefold(), title, str(entry["year"]), "", "", poster))
+            for item in items:
+                fields = {"Category": "TV shows" if show else "Movies & videos",
+                          "Title": title, "Date": str(entry["year"]), "Director": entry["creator"]}
+                if item:
+                    season, number = item["season"], item["number"]
+                    relative = f'TV/{title}/{entry["id"]}.S{season:02d}E{number:02d}.mkv'
+                    fields.update({"Title": item["title"], "Show": title, "Season": str(season),
+                                   "Episode": str(number), "Overview": item["overview"],
+                                   "Video codec": item["codec"], "Duration": f'0:{item["durationMinutes"]:02d}:00'})
+                    drive = item["drive"]
+                else:
+                    relative, drive = f'Movies/{entry["id"]}.mkv', entry["drive"]
+                db.execute("INSERT INTO files VALUES (?, ?, ?, ?, ?, ?)",
+                           (drive, relative, 1, relative, 1080, "1080P"))
+                db.execute("INSERT INTO file_details VALUES (?, ?, ?, ?)",
+                           (drive, relative, json.dumps(fields), poster))
+
 
 
 def capture(destination):
