@@ -1,9 +1,9 @@
-import * as React from "react"
+import { Input as TessellateInput, type InputProps } from "@tverderesi/tessellate/input"
 import { cn } from "../cn.ts"
 
-function Input({ className, type, ...props }: React.ComponentProps<"input">) {
+function Input({ className, type, ...props }: InputProps) {
   return (
-    <input
+    <TessellateInput
       type={type}
       data-slot="input"
       className={cn(
