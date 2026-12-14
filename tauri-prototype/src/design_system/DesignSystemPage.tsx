@@ -11,6 +11,7 @@ import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMe
   DropdownMenuSeparator, DropdownMenuTrigger } from './ui/dropdown-menu.tsx'
 import { Input } from './ui/input.tsx'
 import { KeyboardGrid } from './ui/keyboard-grid.tsx'
+import { ResourceRail, ResourceRailChoice, ResourceRailGroup } from './ui/resource-rail.tsx'
 import { Label } from './ui/label.tsx'
 import { NativeSelect, NativeSelectOption } from './ui/native-select.tsx'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs.tsx'
@@ -50,6 +51,7 @@ function Specimen({ entry, note, children }: {
 }
 
 export default function DesignSystemPage() {
+  const [selectedSource, setSelectedSource] = useState('All sources')
   const [feedback, setFeedback] = useState('')
   const [showExtensions, setShowExtensions] = useState(false)
   return <div className="mx-auto max-w-6xl px-4 py-8 sm:px-8">
@@ -145,6 +147,14 @@ export default function DesignSystemPage() {
               <CardContent><Button type="button" variant="outline" size="sm"
                 onClick={() => document.getElementById('specimen-input')?.focus()}>Change search <ArrowRight aria-hidden="true" /></Button></CardContent>
             </Card>
+          </div>
+          <div className="max-w-56 overflow-hidden rounded-md border">
+            <ResourceRail>
+              <ResourceRailGroup label="Example sources">
+                {['All sources', 'Archive A'].map(label => <ResourceRailChoice key={label} icon={<HardDrive />}
+                  label={label} current={selectedSource === label} onSelect={() => setSelectedSource(label)} />)}
+              </ResourceRailGroup>
+            </ResourceRail>
           </div>
           <div role="group" aria-label="Cover placeholder variants" className="grid max-w-md grid-cols-2 gap-3 sm:grid-cols-4">
             <figure className="grid gap-1 text-xs text-muted-foreground"><CoverPlaceholder artKey="Night Bus" tone="blue" /><figcaption>Night Bus</figcaption></figure>

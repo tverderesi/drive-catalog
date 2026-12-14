@@ -59,3 +59,14 @@ renderer. Rebuild them with `python3 scripts/generate-classic-artwork.py`
 from the Tauri prototype directory (requires Pillow). Tauri ships the pixels
 locally and picks a stable variant; it does not run Python or fetch artwork at
 runtime. Covers are decorative and the grid captions identify the item.
+
+## Resource rail
+
+The shared rail adapts the [Panelo Resource Sidebar Row and Glyph](https://github.com/raycanvas-ai/paneloui/blob/e619cf03231e4724dc8212070c1ad5dcd76cd4be/components/panelo/blocks/sidebars/one/sidebar.tsx#L481-L503)
+under the [Panelo MIT license](../../licenses/panelo-ui.txt). The compact row,
+aligned glyph and quiet selection reuse shared shadcn buttons and local tokens.
+No registry theme, runtime package, sample navigation, agent kit, or paid code
+is included. The feature owns labels, active state and filter actions, while
+each rail group keeps independent keyboard-operable pressed states. Compare
+the real catalog at wide and narrow widths before calling the look finished;
+the Tk default stays the exact native parity reference.
