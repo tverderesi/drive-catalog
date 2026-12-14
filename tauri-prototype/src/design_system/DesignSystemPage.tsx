@@ -10,7 +10,7 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, Dia
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem,
   DropdownMenuSeparator, DropdownMenuTrigger } from './ui/dropdown-menu.tsx'
 import { Input } from './ui/input.tsx'
-import { KeyboardGrid } from '@tverderesi/trellis/keyboard-grid'
+import { KeyboardGrid } from '@tverderesi/tessellate/keyboard-grid'
 import { ResourceRail, ResourceRailChoice, ResourceRailGroup } from './ui/resource-rail.tsx'
 import { Label } from './ui/label.tsx'
 import { NativeSelect, NativeSelectOption } from './ui/native-select.tsx'

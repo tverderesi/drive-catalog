@@ -65,9 +65,9 @@ importers:
       tw-animate-css:
         specifier: 1.4.0
         version: 1.4.0
-      '@tverderesi/trellis':
-        specifier: file:vendor/tverderesi-trellis-0.3.0.tgz
-        version: file:vendor/tverderesi-trellis-0.3.0.tgz(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@tverderesi/tessellate':
+        specifier: file:vendor/tverderesi-tessellate-0.4.0.tgz
+        version: file:vendor/tverderesi-tessellate-0.4.0.tgz(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
     devDependencies:
       '@eslint/js':
         specifier: 9.39.4
@@ -2311,9 +2311,9 @@ packages:
       react-dom:
         optional: true
 
-  '@tverderesi/trellis@file:vendor/tverderesi-trellis-0.3.0.tgz':
-    resolution: {integrity: sha512-P7t1ZgznQ+ATPXjPhnaoGBMM1A2IjGEqmrL0m/uWR9hwKKjRGpHkVEmcGLTkescqcLmNguYL0a3W2/xxaxm2Qg==, tarball: file:vendor/tverderesi-trellis-0.3.0.tgz}
-    version: 0.3.0
+  '@tverderesi/tessellate@file:vendor/tverderesi-tessellate-0.4.0.tgz':
+    resolution: {integrity: sha512-yb0K30nKij+N+M4niLr7mh3BFJUMLeb8dX1UcxFkq8+RfDPM+YnFVUXqeSTWSh2rMxUNK0ATUwT7wI1yPwf8Lg==, tarball: file:vendor/tverderesi-tessellate-0.4.0.tgz}
+    version: 0.4.0
     engines: {node: '>=20.19.0'}
     peerDependencies:
       react: ^19.0.0
@@ -3588,7 +3588,7 @@ snapshots:
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
 
-  '@tverderesi/trellis@file:vendor/tverderesi-trellis-0.3.0.tgz(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@tverderesi/tessellate@file:vendor/tverderesi-tessellate-0.4.0.tgz(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@radix-ui/react-tooltip': 1.4.4(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react: 19.3.1
