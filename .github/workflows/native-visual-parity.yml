@@ -8,6 +8,8 @@ on:
       - '.github/workflows/native-visual-parity.yml'
       - 'tauri-prototype/scripts/capture-native-parity.sh'
       - 'tauri-prototype/scripts/capture-tk-parity.py'
+      - 'tauri-prototype/src/features/catalog/**'
+      - 'tauri-prototype/src/design_system/theme.css'
 
 permissions:
   contents: read

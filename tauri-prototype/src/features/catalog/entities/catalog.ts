@@ -17,6 +17,7 @@ export type CatalogEntry = z.infer<typeof item>
 export const catalogFilters = ['all', 'movie', 'show'] as const
 export type Filter = typeof catalogFilters[number]
 export type Sort = 'title' | 'year'
+export type InspectorDock = 'left' | 'right'
 
 const normalize = (text: string, locale: string) =>
   text.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase(locale).trim()

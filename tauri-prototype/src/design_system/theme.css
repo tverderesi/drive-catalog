@@ -39,6 +39,9 @@
   --destructive: #ad2439;
   --radius: 9px;
   --focus-offset: 3px;
+  --library-rail: 180px;
+  --library-header: 62px;
+  --library-footer: 48px;
 }
 
 @layer base {

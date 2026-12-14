@@ -44,3 +44,15 @@ other views through the design system.
  
 SQLite compatibility is test-only. Keep write paths, real libraries, releases,
 and migration out of this slice.
+
+## Inspector and selection
+
+The persistent inspector docks to either side of the covers (right by default).
+Hide/show and placement controls are in the toolbar. At desktop widths,
+dragging the separator or using Left/Right and Home/End changes the width;
+its range is 240–440 px and hiding it does not lose the chosen width or side.
+Below the desktop breakpoint the panel stacks; the resize divider is not
+offered when there is no horizontal boundary. File Info shows the selected
+fixture entry. Copy, online lookup and Trash are disabled in the prototype;
+these controls do not act on files. Browser tests drive the real toolbar,
+separator and dialog.

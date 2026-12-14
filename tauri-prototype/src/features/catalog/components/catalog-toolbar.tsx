@@ -1,43 +1,27 @@
+import { Ellipsis, PanelRight } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Badge } from '../../../design_system/ui/badge.tsx'
+import { Button } from '../../../design_system/ui/button.tsx'
 import { CommandPalette } from '../../../design_system/ui/command-palette.tsx'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem,
+  DropdownMenuTrigger } from '../../../design_system/ui/dropdown-menu.tsx'
 import { Input } from '../../../design_system/ui/input.tsx'
 import { Label } from '../../../design_system/ui/label.tsx'
-import { NativeSelect, NativeSelectOption } from '../../../design_system/ui/native-select.tsx'
 import { useCatalogContext } from '../context/catalog-context.tsx'
 import { scoreCatalogSearch } from '../entities/catalog.ts'
+import type { InspectorDock } from '../entities/catalog.ts'
 
-const languageNames = { en: 'English', 'pt-BR': 'Português (Brasil)', es: 'Español' }
-
-export function CatalogToolbar() {
+export function CatalogToolbar({ inspectorVisible, onToggleInspector, dock, onDock }: {
+  inspectorVisible: boolean; onToggleInspector: () => void;
+  dock: InspectorDock; onDock: (side: InspectorDock) => void;
+}) {
   const { t, i18n } = useTranslation()
-  const { search, setSearch, sort, setSort, inventory, revealEntry } = useCatalogContext()
-  return <header className="space-y-3">
-    <Badge variant="secondary">{t('readOnly')}</Badge>
-    <h1 className="text-3xl font-bold tracking-tight md:text-4xl">{t('covers')}</h1>
-    <div className="flex flex-wrap items-end gap-3">
-      <div className="grid w-full gap-2 sm:w-60">
-        <Label htmlFor="catalog-search">{t('search')}</Label>
-        <Input id="catalog-search" type="search" value={search}
-          onChange={event => setSearch(event.target.value)} placeholder={t('searchHint')} />
-      </div>
-      <div className="grid gap-2">
-        <Label htmlFor="catalog-sort">{t('sort')}</Label>
-        <NativeSelect id="catalog-sort" value={sort}
-          onChange={event => setSort(event.target.value === 'year' ? 'year' : 'title')}>
-          <NativeSelectOption value="title">{t('titleSort')}</NativeSelectOption>
-          <NativeSelectOption value="year">{t('yearSort')}</NativeSelectOption>
-        </NativeSelect>
-      </div>
-      <div className="grid gap-2">
-        <Label htmlFor="catalog-language">{t('language')}</Label>
-        <NativeSelect id="catalog-language" value={i18n.language}
-          onChange={event => { void i18n.changeLanguage(event.target.value) }}>
-          {Object.entries(languageNames).map(([key, name]) => (
-            <NativeSelectOption key={key} value={key}>{name}</NativeSelectOption>
-          ))}
-        </NativeSelect>
-      </div>
+  const { search, setSearch, inventory, revealEntry } = useCatalogContext()
+  return <header className="flex flex-wrap items-center justify-between gap-2 border-b bg-background px-4 py-2">
+    <div className="font-bold">{t('appTitle')}</div>
+    <div className="flex flex-wrap items-center gap-2">
+      <Label htmlFor="catalog-search" className="sr-only">{t('search')}</Label>
+      <Input id="catalog-search" className="w-44 sm:w-64" type="search" value={search}
+        onChange={event => setSearch(event.target.value)} placeholder={t('searchHint')} />
       <CommandPalette labels={{ title: t('askCatalog'), description: t('askDescription'),
         input: t('askHint'), empty: t('empty'), close: t('close') }}
         filter={(_value, phrase, keywords) => scoreCatalogSearch(phrase, keywords ?? [], i18n.language)}
@@ -48,6 +32,27 @@ export function CatalogToolbar() {
           keywords: [entry.title, entry.creator, entry.drive, String(entry.year)],
           run: () => revealEntry(entry.id),
         }))} />
+      <Button type="button" variant="ghost" size="icon-sm" aria-expanded={inspectorVisible}
+        aria-controls={inspectorVisible ? 'selected-file-inspector' : undefined}
+        aria-label={t(inspectorVisible ? 'hideInspector' : 'showInspector')}
+        title={t(inspectorVisible ? 'hideInspector' : 'showInspector')} onClick={onToggleInspector}>
+        <PanelRight aria-hidden="true" />
+      </Button>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button type="button" variant="ghost" size="icon-sm" aria-label={t('inspectorPlacement')}>
+            <Ellipsis aria-hidden="true" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuRadioGroup value={dock} onValueChange={value => {
+            if (value === 'left' || value === 'right') onDock(value)
+          }}>
+            <DropdownMenuRadioItem value="left">{t('dockLeft')}</DropdownMenuRadioItem>
+            <DropdownMenuRadioItem value="right">{t('dockRight')}</DropdownMenuRadioItem>
+          </DropdownMenuRadioGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>
     </div>
   </header>
 }
