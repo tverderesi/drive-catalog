@@ -1,4 +1,5 @@
 import * as React from "react"
+import { Select } from "@tverderesi/tessellate/select"
 import { cn } from "../cn.ts"
 import { ChevronDownIcon } from "lucide-react"
 
@@ -12,7 +13,7 @@ function NativeSelect({
       className="group/native-select relative w-fit has-[select:disabled]:opacity-50"
       data-slot="native-select-wrapper"
     >
-      <select
+      <Select
         data-slot="native-select"
         data-size={size}
         className={cn(
