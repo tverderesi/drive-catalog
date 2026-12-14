@@ -22,31 +22,31 @@ export function CatalogInspector() {
   </dl>
 
   return <section id="selected-file-inspector" aria-label={t('fileInfo')}
-    className="flex h-full min-h-0 flex-col border-t border-border/75 bg-background lg:border-t-0">
-    <h2 className="px-4 pt-4 pb-2 text-xs font-medium text-muted-foreground">{t('selectedFile')}</h2>
-    <div className="min-h-0 flex-1 space-y-3 overflow-auto px-4 pb-4">
+    className="flex h-full min-h-0 flex-col border-t border-library-divider bg-library-inspector lg:border-t-0">
+    <h2 className="px-3 pt-3 pb-2 text-xs font-bold uppercase text-muted-foreground">{t('selectedFile')}</h2>
+    <div className="min-h-0 flex-1 space-y-2 overflow-auto px-3 pb-4 pt-2">
       {selected ? <>
         <h3 className="text-lg font-semibold leading-snug tracking-tight">{title}</h3>
         {fields}
         {selectedEpisode && <p className="text-sm text-muted-foreground">{selectedEpisode.overview}</p>}
       </> : <>
-        <h3 className="font-bold">{t('selectFile')}</h3>
-        <p className="text-sm text-muted-foreground">{t('inspectHint')}</p>
+        <h3 className="pt-[33px] text-xl font-bold leading-6">{t('selectFile')}</h3>
+        <p className="text-sm">{t('inspectHint')}</p>
       </>}
     </div>
-    <div className="grid gap-1 border-t border-border/70 px-3 py-3">
-      <Button type="button" size="sm" variant="ghost" className="justify-start text-muted-foreground" disabled>{t('copyFolder')}</Button>
+    <div className="grid gap-1.5 px-3 pb-3.5 pt-2">
+      <Button type="button" size="sm" variant="outline" className="h-7 border-border text-muted-foreground shadow-none disabled:opacity-85" disabled>{t('copyFolder')}</Button>
       {selected ? <Dialog>
-        <DialogTrigger asChild><Button type="button" size="sm" variant="outline" className="justify-start border-border bg-card shadow-none">{t('fileInfo')}…</Button></DialogTrigger>
+        <DialogTrigger asChild><Button type="button" size="sm" variant="outline" className="h-7 border-border bg-card shadow-none">{t('fileInfo')}…</Button></DialogTrigger>
         <DialogContent>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{t('readOnly')}</DialogDescription>
           {fields}
           {selectedEpisode && <p className="text-sm text-muted-foreground">{selectedEpisode.overview}</p>}
         </DialogContent>
-      </Dialog> : <Button type="button" size="sm" variant="ghost" className="justify-start text-muted-foreground" disabled>{t('fileInfo')}…</Button>}
-      <Button type="button" size="sm" variant="ghost" className="justify-start text-muted-foreground" disabled>{t('lookOnline')}</Button>
-      <Button type="button" size="sm" variant="ghost" className="justify-start text-muted-foreground" disabled>{t('trashFile')}</Button>
+      </Dialog> : <Button type="button" size="sm" variant="outline" className="h-7 border-border text-muted-foreground shadow-none disabled:opacity-85" disabled>{t('fileInfo')}…</Button>}
+      <Button type="button" size="sm" variant="outline" className="h-7 border-border text-muted-foreground shadow-none disabled:opacity-85" disabled>{t('lookOnline')}</Button>
+      <Button type="button" size="sm" variant="outline" className="h-7 border-border text-muted-foreground shadow-none disabled:opacity-85" disabled>{t('trashFile')}</Button>
     </div>
   </section>
 }

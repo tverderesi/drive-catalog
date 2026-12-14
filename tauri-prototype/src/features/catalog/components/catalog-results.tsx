@@ -17,12 +17,12 @@ export function CatalogResults() {
   const { filter, sort, setSort, entries } = useCatalogContext()
 
   return <>
-    <header className="flex flex-wrap items-end justify-between gap-3 border-b pb-3">
+    <header className="flex flex-wrap items-start justify-between gap-3 border-b-[3px] border-library-divider px-2 pb-3 lg:shrink-0 lg:px-[9px] lg:pb-[18px] lg:pt-5">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight">{t(filter === 'all' ? 'allFiles' : filter + 'Filter')}</h1>
-        <p className="text-sm text-muted-foreground">{t('resultCount', { count: entries.length })}</p>
+        <h1 className="text-[30px] font-bold leading-9">{t(filter === 'all' ? 'allFiles' : filter + 'Filter')}</h1>
+        <p className="mt-1 text-sm leading-5 text-muted-foreground">{t('resultCount', { count: entries.length })}</p>
       </div>
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-2 lg:pt-1">
         <Label htmlFor="catalog-sort" className="sr-only">{t('sort')}</Label>
         <NativeSelect id="catalog-sort" size="sm" value={sort}
           onChange={event => setSort(event.target.value === 'year' ? 'year' : 'title')}>
@@ -38,7 +38,9 @@ export function CatalogResults() {
         </NativeSelect>
       </div>
     </header>
-    <CoverResults />
+    <div className="mt-[5px] min-h-0 lg:flex-1 lg:overflow-y-auto">
+      <CoverResults />
+    </div>
   </>
 }
 
@@ -72,22 +74,22 @@ function CoverResults() {
   const rowEnd = Math.min(entries.length - 1, Math.ceil((showIndex + 1) / columns) * columns - 1)
 
   return <KeyboardGrid ref={container} data-catalog-populated="" aria-label={t('covers')}
-    className="grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-3">
+    className="grid grid-cols-[repeat(auto-fill,minmax(122px,1fr))] gap-3 px-0.5 pt-2 lg:grid-cols-[repeat(auto-fill,140px)] lg:gap-x-0 lg:gap-y-[12px] lg:px-[3px] lg:pt-[10px]">
     {entries.map((entry, index) => <Fragment key={entry.id}>
       <li className="min-w-0">
         <button id={coverDomId(entry.id)} type="button" data-grid-keyboard aria-pressed={selected?.id === entry.id}
           aria-expanded={entry.kind === 'show' ? show?.id === entry.id : undefined}
-          className="grid h-full w-full min-w-0 content-start gap-1 rounded-xl p-2 text-start hover:bg-muted aria-pressed:bg-secondary"
+          className="grid min-h-[246px] w-full min-w-0 content-start gap-0.5 rounded-xl px-2 pt-1.5 pb-2 text-start focus-visible:-outline-offset-2 lg:px-[8px] lg:pt-[8px] hover:bg-muted aria-pressed:bg-secondary"
           onClick={() => setSelection(entry.kind === 'show' && show?.id === entry.id ? undefined : entry.id)}
           onKeyDown={event => { if (event.key === 'Escape') setSelection(undefined) }}>
           <CoverPlaceholder artKey={entry.id} tone={entry.palette} />
-          <strong className="break-words">{entry.title}{entry.kind === 'movie' ? ` (${entry.year})` : ''}</strong>
-          {entry.kind === 'show' ? <span className="grid text-sm text-muted-foreground">
+          <strong className="mt-1 truncate text-sm leading-5" title={entry.kind === 'movie' ? `${entry.title} (${entry.year})` : entry.title}>{entry.title}{entry.kind === 'movie' ? ` (${entry.year})` : ''}</strong>
+          {entry.kind === 'show' ? <span className="grid text-xs leading-4 text-muted-foreground">
             <span>{t('seasonCount', { count: seasonNumbers(entry.episodes).length })}</span>
             <span>{t('episodeCount', { count: entry.episodes.length })}</span>
           </span> : <>
-            <span className="text-sm text-muted-foreground">{entry.creator}</span>
-            <span className="flex items-center gap-1 text-sm text-muted-foreground">
+            <span className="truncate text-xs leading-4 text-muted-foreground">{entry.creator}</span>
+            <span className="flex items-center gap-1 text-xs leading-4 text-muted-foreground">
               <HardDrive aria-hidden="true" className="size-3.5 shrink-0" />{entry.drive}
             </span>
           </>}

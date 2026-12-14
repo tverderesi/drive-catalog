@@ -6,6 +6,11 @@
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
+  --color-library-rail: var(--library-rail-surface);
+  --color-library-inspector: var(--library-inspector-surface);
+  --color-library-footer: var(--library-footer-surface);
+  --color-library-sash: var(--library-sash);
+  --color-library-divider: var(--library-divider);
   --color-popover: var(--card);
   --color-popover-foreground: var(--foreground);
   --color-muted: var(--background);
@@ -27,12 +32,12 @@
   --radius-xl: calc(var(--radius) + 3px);
 }
 :root {
-  --background: #f5f7fc;
-  --foreground: #212c48;
+  --background: #f6f8fb;
+  --foreground: #182331;
   --card: #ffffff;
   --primary: #4059bc;
   --primary-foreground: #ffffff;
-  --secondary: #dce7ff;
+  --secondary: #d4e5fa;
   --muted-foreground: #52627d;
   --border: #d8e0ef;
   --input: #bfcbe0;
@@ -40,9 +45,14 @@
   --destructive: #ad2439;
   --radius: 9px;
   --focus-offset: 3px;
-  --library-rail: 180px;
+  --library-rail-surface: #eef4fb;
+  --library-inspector-surface: #f8fafd;
+  --library-footer-surface: #f5f8fc;
+  --library-sash: #e1e9f2;
+  --library-divider: #e9edf5;
+  --library-rail: 182px;
   --library-header: 62px;
-  --library-footer: 48px;
+  --library-footer: 47px;
 }
 
 @layer base {
@@ -77,4 +87,9 @@
   --input: #687992;
   --ring: #acc0ff;
   --destructive: #b83547;
+  --library-rail-surface: #202b3d;
+  --library-inspector-surface: #171c26;
+  --library-footer-surface: #171c26;
+  --library-sash: #3a475b;
+  --library-divider: #3a475b;
 }

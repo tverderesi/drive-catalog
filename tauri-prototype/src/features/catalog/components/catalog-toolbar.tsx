@@ -20,8 +20,8 @@ export function CatalogToolbar({ inspectorVisible, onToggleInspector, dock, onDo
   const appearance = useAppearance()
   const appearanceLabels = { system: t('appearanceSystem'), light: t('appearanceLight'), dark: t('appearanceDark') }
   const InspectorIcon = dock === 'left' ? PanelLeft : PanelRight
-  return <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-border/75 bg-background px-4 py-2">
-    <div className="text-base font-semibold tracking-tight">{t('appTitle')}</div>
+  return <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-library-divider bg-background px-5 py-2">
+    <div className="text-xl font-bold leading-6">{t('appTitle')}</div>
     <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
       <Label htmlFor="catalog-search" className="sr-only">{t('search')}</Label>
       <div className="relative min-w-0">

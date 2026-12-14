@@ -21,5 +21,5 @@ export function CoverPlaceholder({ artKey, tone }: { artKey: string; tone: keyof
   }
   const variant = ((seed >>> 9) & 1) === 0 ? 0 : 1
   return <img src={artwork[tone][variant]} alt="" width={122} height={168} decoding="async"
-    className="w-full rounded-lg shadow-md" />
+    className="h-auto max-w-full rounded-[10px] lg:h-[168px] lg:w-[122px]" />
 }
