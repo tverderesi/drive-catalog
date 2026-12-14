@@ -1,4 +1,4 @@
-import { Ellipsis, PanelRight } from 'lucide-react'
+import { Ellipsis, PanelLeft, PanelRight, Search } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '../../../design_system/ui/button.tsx'
 import { CommandPalette } from '../../../design_system/ui/command-palette.tsx'
@@ -16,13 +16,17 @@ export function CatalogToolbar({ inspectorVisible, onToggleInspector, dock, onDo
 }) {
   const { t, i18n } = useTranslation()
   const { search, setSearch, inventory, revealEntry } = useCatalogContext()
-  return <header className="flex flex-wrap items-center justify-between gap-2 border-b bg-background px-4 py-2">
-    <div className="font-bold">{t('appTitle')}</div>
-    <div className="flex flex-wrap items-center gap-2">
+  const InspectorIcon = dock === 'left' ? PanelLeft : PanelRight
+  return <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-border/75 bg-background px-4 py-2">
+    <div className="text-base font-semibold tracking-tight">{t('appTitle')}</div>
+    <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
       <Label htmlFor="catalog-search" className="sr-only">{t('search')}</Label>
-      <Input id="catalog-search" className="w-44 sm:w-64" type="search" value={search}
-        onChange={event => setSearch(event.target.value)} placeholder={t('searchHint')} />
-      <CommandPalette labels={{ title: t('askCatalog'), description: t('askDescription'),
+      <div className="relative min-w-0">
+        <Search aria-hidden="true" className="pointer-events-none absolute start-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+        <Input id="catalog-search" className="h-8 w-44 max-w-full border-border bg-card ps-8 shadow-none sm:w-64" type="search" value={search}
+          onChange={event => setSearch(event.target.value)} placeholder={t('searchHint')} />
+      </div>
+      <CommandPalette launcherStyle="toolbar" labels={{ title: t('askCatalog'), description: t('askDescription'),
         input: t('askHint'), empty: t('empty'), close: t('close') }}
         filter={(_value, phrase, keywords) => scoreCatalogSearch(phrase, keywords ?? [], i18n.language)}
         actions={inventory.map(entry => ({
@@ -32,27 +36,29 @@ export function CatalogToolbar({ inspectorVisible, onToggleInspector, dock, onDo
           keywords: [entry.title, entry.creator, entry.drive, String(entry.year)],
           run: () => revealEntry(entry.id),
         }))} />
-      <Button type="button" variant="ghost" size="icon-sm" aria-expanded={inspectorVisible}
-        aria-controls={inspectorVisible ? 'selected-file-inspector' : undefined}
-        aria-label={t(inspectorVisible ? 'hideInspector' : 'showInspector')}
-        title={t(inspectorVisible ? 'hideInspector' : 'showInspector')} onClick={onToggleInspector}>
-        <PanelRight aria-hidden="true" />
-      </Button>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button type="button" variant="ghost" size="icon-sm" aria-label={t('inspectorPlacement')}>
-            <Ellipsis aria-hidden="true" />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          <DropdownMenuRadioGroup value={dock} onValueChange={value => {
-            if (value === 'left' || value === 'right') onDock(value)
-          }}>
-            <DropdownMenuRadioItem value="left">{t('dockLeft')}</DropdownMenuRadioItem>
-            <DropdownMenuRadioItem value="right">{t('dockRight')}</DropdownMenuRadioItem>
-          </DropdownMenuRadioGroup>
-        </DropdownMenuContent>
-      </DropdownMenu>
+      <div className="flex items-center gap-0.5 border-s border-border/75 ps-1.5">
+        <Button type="button" variant="ghost" size="icon-sm" aria-expanded={inspectorVisible}
+          aria-controls={inspectorVisible ? 'selected-file-inspector' : undefined}
+          aria-label={t(inspectorVisible ? 'hideInspector' : 'showInspector')}
+          title={t(inspectorVisible ? 'hideInspector' : 'showInspector')} onClick={onToggleInspector}>
+          <InspectorIcon aria-hidden="true" />
+        </Button>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button type="button" variant="ghost" size="icon-sm" aria-label={t('inspectorPlacement')}>
+              <Ellipsis aria-hidden="true" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuRadioGroup value={dock} onValueChange={value => {
+              if (value === 'left' || value === 'right') onDock(value)
+            }}>
+              <DropdownMenuRadioItem value="left">{t('dockLeft')}</DropdownMenuRadioItem>
+              <DropdownMenuRadioItem value="right">{t('dockRight')}</DropdownMenuRadioItem>
+            </DropdownMenuRadioGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
     </div>
   </header>
 }

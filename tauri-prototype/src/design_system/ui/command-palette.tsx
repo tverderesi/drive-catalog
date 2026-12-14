@@ -6,8 +6,8 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } fr
 type Action = { id: string; label: string; detail?: string; keywords?: string[]; run: () => void }
 type Labels = { title: string; description: string; input: string; empty: string; close: string }
 
-export function CommandPalette({ actions, labels, filter }: {
-  actions: readonly Action[]; labels: Labels; filter?: ComponentProps<typeof Command>['filter'];
+export function CommandPalette({ actions, labels, filter, launcherStyle = 'default' }: {
+  actions: readonly Action[]; labels: Labels; launcherStyle?: 'default' | 'toolbar'; filter?: ComponentProps<typeof Command>['filter'];
 }) {
   const [open, setOpen] = useState(false)
   const previousFocus = useRef<HTMLElement | null>(null)
@@ -33,9 +33,10 @@ export function CommandPalette({ actions, labels, filter }: {
   }, [mac, open])
 
   return <>
-    <Button type="button" variant="outline" aria-keyshortcuts={mac ? 'Meta+K' : 'Control+K'}
+    <Button type="button" variant={launcherStyle === 'toolbar' ? 'ghost' : 'outline'}
+      size={launcherStyle === 'toolbar' ? 'sm' : 'default'} aria-keyshortcuts={mac ? 'Meta+K' : 'Control+K'}
       aria-haspopup="dialog" aria-expanded={open} onClick={openPalette}>
-      {labels.title}<kbd className="text-xs text-muted-foreground" aria-hidden="true">{mac ? '⌘K' : 'Ctrl K'}</kbd>
+      {labels.title}<kbd className="rounded border border-border px-1 text-xs text-muted-foreground" aria-hidden="true">{mac ? '⌘K' : 'Ctrl K'}</kbd>
     </Button>
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent className="overflow-hidden p-0" showCloseButton={false}
@@ -46,7 +47,7 @@ export function CommandPalette({ actions, labels, filter }: {
           action.current?.()
           action.current = null
         }}>
-        <div className="flex items-center justify-between gap-3 border-b px-4 pt-3 pb-2">
+        <div className="flex items-center justify-between gap-3 border-b border-border px-4 pt-3 pb-2">
           <DialogTitle>{labels.title}</DialogTitle>
           <DialogClose asChild><Button type="button" size="sm" variant="ghost">{labels.close}</Button></DialogClose>
         </div>

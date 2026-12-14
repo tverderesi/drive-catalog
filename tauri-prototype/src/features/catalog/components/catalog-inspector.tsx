@@ -8,7 +8,7 @@ export function CatalogInspector() {
   const { selected, selectedEpisode } = useCatalogContext()
   const title = selectedEpisode?.title ?? selected?.title
 
-  const fields = selected && <dl className="grid grid-cols-[max-content_1fr] gap-2 text-sm">
+  const fields = selected && <dl className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-x-3 gap-y-1.5 text-sm [&_dd]:break-words">
     <dt className="text-muted-foreground">{t('creator')}</dt><dd>{selected.creator}</dd>
     <dt className="text-muted-foreground">{t('drive')}</dt><dd>{selectedEpisode?.drive ?? selected.drive}</dd>
     {selectedEpisode && <>
@@ -22,11 +22,11 @@ export function CatalogInspector() {
   </dl>
 
   return <section id="selected-file-inspector" aria-label={t('fileInfo')}
-    className="flex h-full min-h-0 flex-col border-t bg-background lg:border-t-0">
-    <h2 className="border-b px-4 py-3 text-xs font-semibold text-muted-foreground uppercase">{t('selectedFile')}</h2>
-    <div className="min-h-0 flex-1 space-y-2 overflow-auto p-4">
+    className="flex h-full min-h-0 flex-col border-t border-border/75 bg-background lg:border-t-0">
+    <h2 className="px-4 pt-4 pb-2 text-xs font-medium text-muted-foreground">{t('selectedFile')}</h2>
+    <div className="min-h-0 flex-1 space-y-3 overflow-auto px-4 pb-4">
       {selected ? <>
-        <h3 className="font-bold">{title}</h3>
+        <h3 className="text-lg font-semibold leading-snug tracking-tight">{title}</h3>
         {fields}
         {selectedEpisode && <p className="text-sm text-muted-foreground">{selectedEpisode.overview}</p>}
       </> : <>
@@ -34,19 +34,19 @@ export function CatalogInspector() {
         <p className="text-sm text-muted-foreground">{t('inspectHint')}</p>
       </>}
     </div>
-    <div className="grid gap-1 p-4">
-      <Button type="button" size="sm" variant="outline" disabled>{t('copyFolder')}</Button>
+    <div className="grid gap-1 border-t border-border/70 px-3 py-3">
+      <Button type="button" size="sm" variant="ghost" className="justify-start text-muted-foreground" disabled>{t('copyFolder')}</Button>
       {selected ? <Dialog>
-        <DialogTrigger asChild><Button type="button" size="sm" variant="outline">{t('fileInfo')}…</Button></DialogTrigger>
+        <DialogTrigger asChild><Button type="button" size="sm" variant="outline" className="justify-start border-border bg-card shadow-none">{t('fileInfo')}…</Button></DialogTrigger>
         <DialogContent>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{t('readOnly')}</DialogDescription>
           {fields}
           {selectedEpisode && <p className="text-sm text-muted-foreground">{selectedEpisode.overview}</p>}
         </DialogContent>
-      </Dialog> : <Button type="button" size="sm" variant="outline" disabled>{t('fileInfo')}…</Button>}
-      <Button type="button" size="sm" variant="outline" disabled>{t('lookOnline')}</Button>
-      <Button type="button" size="sm" variant="outline" disabled>{t('trashFile')}</Button>
+      </Dialog> : <Button type="button" size="sm" variant="ghost" className="justify-start text-muted-foreground" disabled>{t('fileInfo')}…</Button>}
+      <Button type="button" size="sm" variant="ghost" className="justify-start text-muted-foreground" disabled>{t('lookOnline')}</Button>
+      <Button type="button" size="sm" variant="ghost" className="justify-start text-muted-foreground" disabled>{t('trashFile')}</Button>
     </div>
   </section>
 }

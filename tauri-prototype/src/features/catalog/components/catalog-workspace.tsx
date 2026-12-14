@@ -23,7 +23,7 @@ export function CatalogWorkspace() {
     ? 'lg:grid-cols-[var(--library-rail)_var(--inspector-width)_minmax(0,1fr)]'
     : 'lg:grid-cols-[var(--library-rail)_minmax(0,1fr)_var(--inspector-width)]'
   const inspector = visible && (
-    <div className={'relative min-h-0 min-w-0 ' + (dock === 'right' ? 'lg:border-s' : 'lg:border-e')}>
+    <div className={'relative min-h-0 min-w-0 border-border/75 ' + (dock === 'right' ? 'lg:border-s' : 'lg:border-e')}>
       <div role="separator" tabIndex={0} aria-label={t('resizeInspector')}
         aria-controls="selected-file-inspector" aria-orientation="vertical"
         aria-valuemin={minimum} aria-valuemax={maximum} aria-valuenow={width}
@@ -65,7 +65,7 @@ export function CatalogWorkspace() {
       </main>
       {dock === 'right' && inspector}
     </div>
-    <footer className="flex flex-wrap items-center justify-between gap-2 border-t bg-background px-4 py-2 text-xs text-muted-foreground">
+    <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-border/75 bg-background px-4 py-2 text-xs text-muted-foreground">
       <span>{t('prototype')}</span><span>{t('browseKeys')}</span>
     </footer>
   </div>

@@ -15,6 +15,13 @@ test('capture real fixture screens for visual review', async ({ page }, testInfo
   await expect(page.getByRole('region', { name: 'File Info' })).toContainText('Night Bus')
   await page.screenshot({ path: testInfo.outputPath('snapshot-cover-grid.png'), fullPage: true, animations: 'disabled' })
 
+  await covers.getByRole('button', { name: /Caldera Station/ }).click()
+  const episodes = page.getByRole('region', { name: 'Episodes for Caldera Station' })
+  await episodes.getByLabel('Season').selectOption('2')
+  await episodes.getByRole('button', { name: /After the Ash/ }).click()
+  await expect(page.getByRole('region', { name: 'File Info' })).toContainText('After the Ash')
+  await page.screenshot({ path: testInfo.outputPath('snapshot-episode-inspector.png'), fullPage: true, animations: 'disabled' })
+
   await page.goto('/design-system')
   await expect(page.getByRole('heading', { name: 'Drive Catalog design system' })).toBeVisible()
   await expect(page.getByRole('group', { name: 'Cover placeholder variants' })).toBeVisible()
