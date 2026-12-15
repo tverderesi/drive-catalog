@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { HardDrive } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '../../../design_system/ui/button.tsx'
@@ -73,31 +73,36 @@ function CoverResults() {
   const showIndex = show ? entries.findIndex(entry => entry.id === show.id) : -1
   const rowEnd = Math.min(entries.length - 1, Math.ceil((showIndex + 1) / columns) * columns - 1)
 
+  const rows = entries.map(entry => (
+    <li key={`cover-${entry.id}`} className="min-w-0">
+      <button id={coverDomId(entry.id)} type="button" data-grid-keyboard aria-pressed={selected?.id === entry.id}
+        aria-expanded={entry.kind === 'show' ? show?.id === entry.id : undefined}
+        className="grid min-h-[246px] w-full min-w-0 content-start gap-0.5 rounded-xl px-2 pt-1.5 pb-2 text-start focus-visible:-outline-offset-2 lg:px-[8px] lg:pt-[8px] hover:bg-muted aria-pressed:bg-secondary"
+        onClick={() => setSelection(entry.kind === 'show' && show?.id === entry.id ? undefined : entry.id)}
+        onKeyDown={event => { if (event.key === 'Escape') setSelection(undefined) }}>
+        <CoverPlaceholder artKey={entry.id} tone={entry.palette} />
+        <strong className="mt-1 truncate text-sm leading-5" title={entry.kind === 'movie' ? `${entry.title} (${entry.year})` : entry.title}>{entry.title}{entry.kind === 'movie' ? ` (${entry.year})` : ''}</strong>
+        {entry.kind === 'show' ? <span className="grid text-xs leading-4 text-muted-foreground">
+          <span>{t('seasonCount', { count: seasonNumbers(entry.episodes).length })}</span>
+          <span>{t('episodeCount', { count: entry.episodes.length })}</span>
+        </span> : <>
+          <span className="truncate text-xs leading-4 text-muted-foreground">{entry.creator}</span>
+          <span className="flex items-center gap-1 text-xs leading-4 text-muted-foreground">
+            <HardDrive aria-hidden="true" className="size-3.5 shrink-0" />{entry.drive}
+          </span>
+        </>}
+      </button>
+    </li>
+  ))
+  if (show && showIndex >= 0) {
+    // A sibling key preserves the panel when another cover becomes the row end.
+    rows.splice(rowEnd + 1, 0, <li key={`episodes-${show.id}`} className="col-span-full">
+      <CatalogEpisodeList show={show} />
+    </li>)
+  }
+
   return <KeyboardGrid ref={container} data-catalog-populated="" aria-label={t('covers')}
     className="grid grid-cols-[repeat(auto-fill,minmax(122px,1fr))] gap-3 px-0.5 pt-2 lg:grid-cols-[repeat(auto-fill,140px)] lg:gap-x-0 lg:gap-y-[12px] lg:px-[3px] lg:pt-[10px]">
-    {entries.map((entry, index) => <Fragment key={entry.id}>
-      <li className="min-w-0">
-        <button id={coverDomId(entry.id)} type="button" data-grid-keyboard aria-pressed={selected?.id === entry.id}
-          aria-expanded={entry.kind === 'show' ? show?.id === entry.id : undefined}
-          className="grid min-h-[246px] w-full min-w-0 content-start gap-0.5 rounded-xl px-2 pt-1.5 pb-2 text-start focus-visible:-outline-offset-2 lg:px-[8px] lg:pt-[8px] hover:bg-muted aria-pressed:bg-secondary"
-          onClick={() => setSelection(entry.kind === 'show' && show?.id === entry.id ? undefined : entry.id)}
-          onKeyDown={event => { if (event.key === 'Escape') setSelection(undefined) }}>
-          <CoverPlaceholder artKey={entry.id} tone={entry.palette} />
-          <strong className="mt-1 truncate text-sm leading-5" title={entry.kind === 'movie' ? `${entry.title} (${entry.year})` : entry.title}>{entry.title}{entry.kind === 'movie' ? ` (${entry.year})` : ''}</strong>
-          {entry.kind === 'show' ? <span className="grid text-xs leading-4 text-muted-foreground">
-            <span>{t('seasonCount', { count: seasonNumbers(entry.episodes).length })}</span>
-            <span>{t('episodeCount', { count: entry.episodes.length })}</span>
-          </span> : <>
-            <span className="truncate text-xs leading-4 text-muted-foreground">{entry.creator}</span>
-            <span className="flex items-center gap-1 text-xs leading-4 text-muted-foreground">
-              <HardDrive aria-hidden="true" className="size-3.5 shrink-0" />{entry.drive}
-            </span>
-          </>}
-        </button>
-      </li>
-      {show && index === rowEnd && <li className="col-span-full">
-        <CatalogEpisodeList key={show.id} show={show} />
-      </li>}
-    </Fragment>)}
+    {rows}
   </KeyboardGrid>
 }

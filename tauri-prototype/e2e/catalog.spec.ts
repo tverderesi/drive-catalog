@@ -182,6 +182,43 @@ test('a show expands below its cover row and an episode updates the inspector', 
   await expect(panel).toHaveCount(0)
 })
 
+test('an open episode keeps its season, selection and focus when the gallery row reflows', async ({ page }) => {
+  await page.setViewportSize({ width: 1108, height: 710 })
+  await page.goto('/')
+  const cover = page.getByRole('button', { name: /Caldera Station.*2 seasons.*3 episodes/ })
+  await cover.click()
+  const panel = page.getByRole('region', { name: 'Episodes for Caldera Station' })
+  const season = panel.getByLabel('Season')
+  await season.selectOption('2')
+  const episode = panel.getByRole('button', { name: /After the Ash/ })
+  await episode.click()
+  await episode.focus()
+  const rowPosition = () => panel.evaluate(region => {
+    const row = region.closest('li')!
+    return Array.from(row.parentElement!.children).indexOf(row)
+  })
+  await expect.poll(rowPosition).toBe(4)
+
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await expect.poll(rowPosition).toBe(5)
+  await expect(season).toHaveValue('2')
+  await expect(panel.getByRole('button')).toHaveCount(1)
+  await expect(episode).toHaveAttribute('aria-pressed', 'true')
+  await expect(episode).toBeFocused()
+  await expect(page.getByRole('region', { name: 'File Info' })).toContainText('After the Ash')
+
+  await page.setViewportSize({ width: 1108, height: 710 })
+  await expect.poll(rowPosition).toBe(4)
+  await expect(season).toHaveValue('2')
+  await expect(episode).toBeFocused()
+
+  await cover.click()
+  await expect(panel).toHaveCount(0)
+  await cover.click()
+  await expect(panel.getByLabel('Season')).toHaveValue('')
+  await expect(panel.getByRole('button')).toHaveCount(3)
+})
+
 test('sidebar keeps the media and drive filters independent at narrow widths', async ({ page }) => {
   await page.setViewportSize({ width: 560, height: 760 })
   await page.goto('/')

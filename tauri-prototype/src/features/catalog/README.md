@@ -64,11 +64,15 @@ them with Zod before they reach the UI. Season/episode pairs are unique within
 a show. The entity projects a show onto the selected drive using the matching
 episodes without mutating the inventory. The catalog hook owns selection;
 components render the inline season filter and read-only inspector. Expansion
-follows the selected cover row, and collapse or a new season clears its
-selection rather than showing stale episode data.
+follows the selected cover row. The episode panel is a keyed sibling of the
+covers, so moving it to another row on resize keeps the current season,
+episode, and keyboard focus. Collapse or a new season still clears episode
+selection rather than showing stale data.
 
 The browser test uses the actual cover grid to open a show, select a season,
-open an episode, read its technical metadata, and collapse the row. The same
+open an episode, read its technical metadata, and collapse the row. A second
+browser test changes the grid from four columns to five and back with an
+episode focused, then confirms a fresh expansion starts at All seasons. The same
 episode fixture seeds native Tk captures. No local media access or edits.
 
 ## Desktop gallery parity slice
