@@ -102,7 +102,7 @@ function CoverResults() {
   }
 
   return <KeyboardGrid ref={container} data-catalog-populated="" aria-label={t('covers')}
-    className="grid grid-cols-[repeat(auto-fill,minmax(122px,1fr))] gap-3 px-0.5 pt-2 lg:grid-cols-[repeat(auto-fill,140px)] lg:gap-x-0 lg:gap-y-[12px] lg:px-[3px] lg:pt-[10px]">
+    className="grid grid-cols-[repeat(auto-fill,minmax(122px,1fr))] gap-3 px-0.5 pt-2 lg:grid-cols-[repeat(auto-fill,139px)] lg:gap-x-0 lg:gap-y-[12px] lg:px-[3px] lg:pt-[11px]">
     {rows}
   </KeyboardGrid>
 }

@@ -85,9 +85,13 @@ selection, fixture data, artwork files, or the responsive narrow layout.
 The stylesheet keeps distinct dark rail, inspector, footer, and divider
 tokens; the default appearance still follows the system.
 
-The browser test checks poster size and track placement at the matched
-viewport, full accessible titles despite visual truncation, and keyboard and
-scroll behavior on a shorter window. It does not replace the strict Tk/Tauri
+The matched Linux pair (run 49544689092) showed that both rows used the same
+poster pixels in their interiors, but Tauri placed them 1 px too high and up
+to 3 px too far right. Use a uniform 139 px desktop track and align both row
+origins vertically. The browser test checks all eight origins and poster
+dimensions at 1108 × 710, allowing Tk's 1 px horizontal track rounding. It
+also checks full accessible titles, keyboard navigation, and independent
+scrolling in a shorter window. It does not replace the strict Tk/Tauri
 native pixel comparison. Differences in toolbar contents, available
 categories, typography rendering, and native controls are still outside this
 slice; this does not certify Tauri as a Tk replacement.
