@@ -280,9 +280,20 @@ test('desktop gallery keeps Tk poster geometry while its results pane scrolls in
     return { x, y, width, height }
   }))
   expect(frames.every(({ width, height }) => width === 122 && height === 168)).toBe(true)
-  expect(frames.slice(0, 4).map(({ x }) => x)).toEqual([209, 349, 489, 629])
-  expect(frames[0]?.y).toBeCloseTo(181, 0)
-  expect((frames[4]?.y ?? 0) - (frames[0]?.y ?? 0)).toBe(258)
+  // Measured from the 1108 × 710 native Linux Tk pair (run 49544689092).
+  // Tk places widgets with integer rounding; the Tauri grid uses even tracks.
+  // This geometry regression is not the strict native RGBA comparison.
+  const tkPosterOrigins = [
+    [209, 182], [349, 182], [487, 182], [626, 182],
+    [209, 440], [349, 440], [487, 440], [626, 440],
+  ] as const
+  expect(frames).toHaveLength(tkPosterOrigins.length)
+  tkPosterOrigins.forEach(([x, y], index) => {
+    const frame = frames[index]
+    if (!frame) throw new Error(`Missing poster ${index + 1}`)
+    expect(Math.abs(frame.x - x), `poster ${index + 1} x`).toBeLessThanOrEqual(1)
+    expect(frame.y, `poster ${index + 1} y`).toBe(y)
+  })
   await expect(main.getByRole('heading', { name: 'All files' })).toHaveCSS('font-size', '30px')
   await expect(grid.getByRole('button').first()).toHaveAccessibleName(/A Signal in Winter/)
   await expect(grid.locator('strong').first()).toHaveCSS('text-overflow', 'ellipsis')
