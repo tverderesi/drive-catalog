@@ -62,7 +62,11 @@ separator and dialog.
 The Rust fixture adapter emits path-free episode records; the service validates
 them with Zod before they reach the UI. Season/episode pairs are unique within
 a show. The entity projects a show onto the selected drive using the matching
-episodes without mutating the inventory. The catalog hook owns selection;
+episodes without mutating the inventory. The drive rail also includes drive labels
+that appear only in saved episode records, so a disconnected drive can be
+selected without scanning or accessing its files. An integration test injects a
+path-free desktop response and verifies that the selected drive exposes only its
+episode and that returning to All drives restores the full show. The catalog hook owns selection;
 components render the inline season filter and read-only inspector. Expansion
 follows the selected cover row. The episode panel is a keyed sibling of the
 covers, so moving it to another row on resize keeps the current season,

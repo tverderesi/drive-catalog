@@ -320,3 +320,35 @@ test('desktop gallery keeps Tk poster geometry while its results pane scrolls in
   await page.keyboard.press('Home')
   await expect(grid.getByRole('button').first()).toBeFocused()
 })
+
+test('an episode-only drive can be browsed from the offline inventory', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.assign(window, { isTauri: true, __TAURI_INTERNALS__: {
+      invoke: async (command: string) => {
+        if (command !== 'read_fixture_catalog') throw new Error('Unexpected desktop command')
+        return [{
+          id: 'archive-show', kind: 'show', title: 'Fixture Station', year: 2022,
+          creator: 'A. Example', drive: 'FIXTURE_A', palette: 'blue',
+          episodes: [
+            { season: 1, number: 1, title: 'First Stop', drive: 'FIXTURE_A',
+              durationMinutes: 45, resolution: '1080p', codec: 'H.264', overview: 'A fictional first stop.' },
+            { season: 2, number: 1, title: 'Last Stop', drive: 'EPISODES_ONLY',
+              durationMinutes: 45, resolution: '1080p', codec: 'H.264', overview: 'A fictional last stop.' },
+          ],
+        }]
+      },
+    } })
+  })
+  await page.goto('/')
+  const drives = page.getByRole('navigation', { name: 'Drives', exact: true })
+  const offline = drives.getByRole('button', { name: 'EPISODES_ONLY', exact: true })
+  await offline.focus()
+  await page.keyboard.press('Space')
+  await expect(offline).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('button', { name: /Fixture Station.*1 season.*1 episode/ }).click()
+  const panel = page.getByRole('region', { name: 'Episodes for Fixture Station' })
+  await expect(panel.getByRole('button', { name: /Last Stop/ })).toBeVisible()
+  await expect(panel.getByRole('button', { name: /First Stop/ })).toHaveCount(0)
+  await drives.getByRole('button', { name: 'All drives', exact: true }).click()
+  await expect(page.getByRole('button', { name: /Fixture Station.*2 seasons.*2 episodes/ })).toBeVisible()
+})
