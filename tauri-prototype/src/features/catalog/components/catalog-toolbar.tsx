@@ -8,7 +8,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenu
 import { Input } from '../../../design_system/ui/input.tsx'
 import { Label } from '../../../design_system/ui/label.tsx'
 import { useCatalogContext } from '../context/catalog-context.tsx'
-import { scoreCatalogSearch } from '../entities/catalog.ts'
+import { entryDriveLabels, scoreCatalogSearch } from '../entities/catalog.ts'
 import type { InspectorDock } from '../entities/catalog.ts'
 
 export function CatalogToolbar({ inspectorVisible, onToggleInspector, dock, onDock }: {
@@ -32,13 +32,16 @@ export function CatalogToolbar({ inspectorVisible, onToggleInspector, dock, onDo
       <CommandPalette launcherStyle="toolbar" labels={{ title: t('askCatalog'), description: t('askDescription'),
         input: t('askHint'), empty: t('empty'), close: t('close') }}
         filter={(_value, phrase, keywords) => scoreCatalogSearch(phrase, keywords ?? [], i18n.language)}
-        actions={inventory.map(entry => ({
-          id: entry.id,
-          label: `${entry.title} (${entry.year})`,
-          detail: entry.drive,
-          keywords: [entry.title, entry.creator, entry.drive, String(entry.year)],
-          run: () => revealEntry(entry.id),
-        }))} />
+        actions={inventory.map(entry => {
+          const drives = entryDriveLabels(entry)
+          return {
+            id: entry.id,
+            label: `${entry.title} (${entry.year})`,
+            detail: drives.join(' · '),
+            keywords: [entry.title, entry.creator, ...drives, String(entry.year)],
+            run: () => revealEntry(entry.id),
+          }
+        })} />
       <div className="flex items-center gap-0.5 border-s border-border/75 ps-1.5">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
