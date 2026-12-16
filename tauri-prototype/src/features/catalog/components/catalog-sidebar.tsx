@@ -8,8 +8,7 @@ const categoryIcons = { all: LayoutGrid, movie: Film, show: Tv }
 
 export function CatalogSidebar() {
   const { t } = useTranslation()
-  const { filter, setFilter, inventory, driveFilter, setDriveFilter } = useCatalogContext()
-  const drives = [...new Set(inventory.map(entry => entry.drive))].sort()
+  const { filter, setFilter, driveLabels, driveFilter, setDriveFilter } = useCatalogContext()
   return <ResourceRail>
     <ResourceRailGroup label={t('library')}>
       {catalogFilters.map(kind => {
@@ -19,7 +18,7 @@ export function CatalogSidebar() {
       })}
     </ResourceRailGroup>
     <ResourceRailGroup label={t('drives')}>
-      {['', ...drives].map(drive => <ResourceRailChoice key={drive} icon={<HardDrive />}
+      {['', ...driveLabels].map(drive => <ResourceRailChoice key={drive} icon={<HardDrive />}
         label={drive || t('allDrives')} current={drive === driveFilter} onSelect={() => setDriveFilter(drive)} />)}
     </ResourceRailGroup>
   </ResourceRail>

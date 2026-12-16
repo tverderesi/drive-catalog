@@ -33,6 +33,15 @@ export function episodeKey(row: Pick<Episode, 'season' | 'number'>) {
   return row.season + ':' + row.number
 }
 
+export function catalogDriveLabels(items: readonly CatalogEntry[]) {
+  const labels = new Set<string>()
+  for (const entry of items) {
+    labels.add(entry.drive)
+    if (entry.kind === 'show') for (const episode of entry.episodes) labels.add(episode.drive)
+  }
+  return [...labels].sort()
+}
+
 export function projectForDrive(items: readonly CatalogEntry[], drive: string): CatalogEntry[] {
   if (!drive) return [...items]
   return items.flatMap<CatalogEntry>(entry => {
