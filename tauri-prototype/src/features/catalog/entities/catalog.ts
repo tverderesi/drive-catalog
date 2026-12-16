@@ -33,13 +33,14 @@ export function episodeKey(row: Pick<Episode, 'season' | 'number'>) {
   return row.season + ':' + row.number
 }
 
+export function entryDriveLabels(entry: CatalogEntry) {
+  const labels = new Set([entry.drive])
+  if (entry.kind === 'show') for (const episode of entry.episodes) labels.add(episode.drive)
+  return [...labels]
+}
+
 export function catalogDriveLabels(items: readonly CatalogEntry[]) {
-  const labels = new Set<string>()
-  for (const entry of items) {
-    labels.add(entry.drive)
-    if (entry.kind === 'show') for (const episode of entry.episodes) labels.add(episode.drive)
-  }
-  return [...labels].sort()
+  return [...new Set(items.flatMap(entryDriveLabels))].sort()
 }
 
 export function projectForDrive(items: readonly CatalogEntry[], drive: string): CatalogEntry[] {
@@ -72,7 +73,7 @@ export function visibleEntries(items: readonly CatalogEntry[], query: string, fi
   const names = new Intl.Collator(locale, { numeric: true, sensitivity: 'base' })
   return items
     .filter(entry => (filter === 'all' || entry.kind === filter) &&
-      normalize([entry.title, entry.creator, entry.drive, entry.year].join(' '), locale).includes(term))
+      normalize([entry.title, entry.creator, ...entryDriveLabels(entry), entry.year].join(' '), locale).includes(term))
     .sort((left, right) => (sort === 'year' ? right.year - left.year : 0) ||
       names.compare(left.title, right.title) || left.id.localeCompare(right.id))
 }

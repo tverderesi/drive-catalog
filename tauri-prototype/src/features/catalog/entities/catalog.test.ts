@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFileSync } from 'node:fs'
-import { catalogSchema, projectForDrive, scoreCatalogSearch, seasonNumbers, visibleEntries } from './catalog.ts'
+import { catalogSchema, entryDriveLabels, projectForDrive, scoreCatalogSearch, seasonNumbers, visibleEntries } from './catalog.ts'
 
 const fixture = JSON.parse(readFileSync(new URL('../../../../fixtures/catalog.json', import.meta.url), 'utf8'))
 const entries = catalogSchema.parse(fixture)
@@ -36,4 +36,16 @@ test('a grouped show remains visible on an episode drive and counts only those e
   const show = entries.find(e => e.id === 'caldera')
   assert.ok(show?.kind === 'show')
   assert.equal(catalogSchema.safeParse([{...show, episodes: [show.episodes[0], show.episodes[0]]}]).success, false)
+})
+
+test('finds shows by distinct episode drive labels and respects an explicit drive projection', () => {
+  const show = entries.find(entry => entry.id === 'caldera')
+  assert.ok(show?.kind === 'show')
+  const drives = entryDriveLabels(show)
+  assert.deepEqual(drives, [...new Set([show.drive, ...show.episodes.map(episode => episode.drive)])])
+  const otherDrive = drives.find(drive => drive !== show.drive)
+  assert.ok(otherDrive)
+  assert.deepEqual(visibleEntries([show], otherDrive.toLowerCase(), 'show', 'title', 'en'), [show])
+  assert.deepEqual(visibleEntries(projectForDrive([show], show.drive), otherDrive, 'show', 'title', 'en'), [])
+  assert.equal(scoreCatalogSearch('Which drive has ' + otherDrive + '?', drives, 'en'), 1)
 })
