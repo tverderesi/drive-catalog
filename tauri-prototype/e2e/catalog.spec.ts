@@ -422,3 +422,36 @@ test('list view uses the filtered inventory and retains selection across views',
   await page.getByLabel('Language').selectOption('pt-BR')
   await expect(page.getByRole('table', { name: 'Vista em lista' }).getByRole('columnheader', { name: 'Ano' })).toBeVisible()
 })
+
+test('switching between Covers and List preserves the active show season until its scope changes', async ({ page }) => {
+  await page.goto('/')
+  const cover = page.getByRole('button', { name: /Caldera Station.*2 seasons.*3 episodes/ })
+  await cover.click()
+  const panel = page.getByRole('region', { name: 'Episodes for Caldera Station' })
+  const season = panel.getByLabel('Season')
+  const episode = panel.getByRole('button', { name: /After the Ash/ })
+  const info = page.getByRole('region', { name: 'File Info' })
+  const options = page.getByRole('button', { name: 'View options' })
+  await season.selectOption('2')
+  await episode.click()
+
+  for (const name of ['List view', 'Cover grid']) {
+    await options.click()
+    await page.getByRole('menuitemradio', { name }).click()
+    await expect(season).toHaveValue('2')
+    await expect(panel.getByRole('button')).toHaveCount(1)
+    await expect(episode).toHaveAttribute('aria-pressed', 'true')
+    await expect(info).toContainText('After the Ash')
+  }
+
+  const drives = page.getByRole('navigation', { name: 'Drives', exact: true })
+  await drives.getByRole('button', { name: 'ARCHIVE_02', exact: true }).click()
+  await expect(season).toHaveValue('')
+  await expect(panel.getByRole('button', { name: /The Quiet Shift/ })).toBeVisible()
+  await expect(episode).toHaveCount(0)
+  await expect(info).not.toContainText('After the Ash')
+  await drives.getByRole('button', { name: 'All drives', exact: true }).click()
+  await expect(season).toHaveValue('')
+  await expect(panel.getByRole('button')).toHaveCount(3)
+  await expect(episode).toHaveAttribute('aria-pressed', 'false')
+})
