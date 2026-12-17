@@ -4,7 +4,7 @@ import { appearances, isAppearance, setAppearance, useAppearance } from '../../.
 import { Button } from '../../../design_system/ui/button.tsx'
 import { CommandPalette } from '../../../design_system/ui/command-palette.tsx'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem,
-  DropdownMenuTrigger } from '../../../design_system/ui/dropdown-menu.tsx'
+  DropdownMenuSeparator, DropdownMenuTrigger } from '../../../design_system/ui/dropdown-menu.tsx'
 import { Input } from '../../../design_system/ui/input.tsx'
 import { Label } from '../../../design_system/ui/label.tsx'
 import { useCatalogContext } from '../context/catalog-context.tsx'
@@ -16,7 +16,7 @@ export function CatalogToolbar({ inspectorVisible, onToggleInspector, dock, onDo
   dock: InspectorDock; onDock: (side: InspectorDock) => void;
 }) {
   const { t, i18n } = useTranslation()
-  const { search, setSearch, inventory, revealEntry } = useCatalogContext()
+  const { search, setSearch, inventory, revealEntry, view, setView } = useCatalogContext()
   const appearance = useAppearance()
   const appearanceLabels = { system: t('appearanceSystem'), light: t('appearanceLight'), dark: t('appearanceDark') }
   const InspectorIcon = dock === 'left' ? PanelLeft : PanelRight
@@ -67,12 +67,19 @@ export function CatalogToolbar({ inspectorVisible, onToggleInspector, dock, onDo
         </Button>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button type="button" variant="ghost" size="icon-sm" aria-label={t('inspectorPlacement')}>
+            <Button type="button" variant="ghost" size="icon-sm" aria-label={t('viewOptions')}>
               <Ellipsis aria-hidden="true" />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            <DropdownMenuRadioGroup value={dock} onValueChange={value => {
+            <DropdownMenuRadioGroup aria-label={t('catalogView')} value={view} onValueChange={value => {
+              if (value === 'covers' || value === 'list') setView(value)
+            }}>
+              <DropdownMenuRadioItem value="covers">{t('covers')}</DropdownMenuRadioItem>
+              <DropdownMenuRadioItem value="list">{t('listView')}</DropdownMenuRadioItem>
+            </DropdownMenuRadioGroup>
+            <DropdownMenuSeparator />
+            <DropdownMenuRadioGroup aria-label={t('inspectorPlacement')} value={dock} onValueChange={value => {
               if (value === 'left' || value === 'right') onDock(value)
             }}>
               <DropdownMenuRadioItem value="left">{t('dockLeft')}</DropdownMenuRadioItem>

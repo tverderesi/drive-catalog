@@ -104,3 +104,26 @@ scrolling in a shorter window. It does not replace the strict Tk/Tauri
 native pixel comparison. Differences in toolbar contents, available
 categories, typography rendering, and native controls are still outside this
 slice; this does not certify Tauri as a Tk replacement.
+
+### Catalog list and cover view
+
+The **View options** menu switches between the existing cover grid and a
+read-only grouped list. The catalog hook owns the view for the current window;
+the initial view is always Covers. Both views display the same validated,
+sorted, drive-projected entries and share the inspector selection. The list
+shows title, year, creator and saved drive labels, not file paths, sizes or
+other values absent from the projection. Shows expand to their episode controls
+in both views. A view change remounts the episode panel, so the panel's local
+season filter resets; the selected entry/episode still belongs to the hook.
+
+| Starting state | User action | Outcome |
+| --- | --- | --- |
+| Covers or list | Change view | Keep search, filters, sort, selected entry and inspector; make no catalog request |
+| List | Tab to a title, press Enter | Select the row and update its inspector, or toggle a show's episode panel |
+| List | Search or filter to no results | Announce the same empty state and hide the unavailable selection |
+| List | Select an Ask Catalog result | Clear conflicting filters, reveal the result, focus its title and expand a show |
+| Selected row | Escape on its title | Clear selection without leaving the list |
+
+The catalog browser suite tests the view switch, search/sort, keyboard
+selection, inspector continuity, empty results, Ask Catalog focus, and the
+localized table. This is not Tk per-file list parity or native verification.

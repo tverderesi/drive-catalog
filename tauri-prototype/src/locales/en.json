@@ -12,6 +12,7 @@
   "askDescription": "Find media by title, creator, or drive. Questions such as “Where is Night Bus?” stay on this device.",
   "askHint": "Title, drive, or “Where is…?”",
   "browseKeys": "Arrow keys: move · Enter: open · Esc: clear selection",
+  "catalogView": "Catalog view",
   "close": "Close",
   "commandDescription": "Search and run a catalog command.",
   "commandEmpty": "No matching commands.",
@@ -39,6 +40,8 @@
   "inspectorPlacement": "Inspector placement",
   "language": "Language",
   "library": "Library",
+  "listBrowseKeys": "Tab: move · Enter: open · Esc: clear selection",
+  "listView": "List view",
   "loading": "Loading sample catalog…",
   "lookOnline": "Look up online…",
   "minutesValue": "{{minutes}} min",
@@ -63,5 +66,7 @@
   "technicalDetails": "Technical details",
   "titleSort": "Title",
   "trashFile": "Move to Trash…",
+  "viewOptions": "View options",
+  "year": "Year",
   "yearSort": "Newest first"
 }

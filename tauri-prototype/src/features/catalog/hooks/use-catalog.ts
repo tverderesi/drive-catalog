@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { catalogDriveLabels, episodeKey, projectForDrive, visibleEntries, type Filter, type Sort } from '../entities/catalog.ts'
+import { catalogDriveLabels, episodeKey, projectForDrive, visibleEntries, type CatalogView, type Filter, type Sort } from '../entities/catalog.ts'
 import { readCatalog } from '../services/read-catalog.ts'
 
 export function useCatalog(locale: string) {
@@ -8,6 +8,7 @@ export function useCatalog(locale: string) {
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState<Filter>('all')
   const [driveFilter, setDriveFilter] = useState('')
+  const [view, setView] = useState<CatalogView>('covers')
   const [sort, setSort] = useState<Sort>('title')
   const [selection, setCover] = useState<string>()
   const [episodeSelection, setEpisodeSelection] = useState<string>()
@@ -33,7 +34,7 @@ export function useCatalog(locale: string) {
   return {
     inventory, driveLabels: catalogDriveLabels(inventory), reveal, revealEntry, driveFilter, setDriveFilter,
     entries, selected, selectedEpisode, setEpisodeSelection, setSelection,
-    search, setSearch, filter, setFilter, sort, setSort,
+    search, setSearch, filter, setFilter, sort, setSort, view, setView,
     state: query.status, retry: query.refetch,
   }
 }

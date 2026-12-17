@@ -9,7 +9,7 @@ authorizes cutover. See [the native visual gate](visual-parity.md).
 
 | Slice | Tk contract to preserve | Evidence needed before marking complete |
 | --- | --- | --- |
-| Window and library | Search and Ask Catalog, source/drive rail, covers and list, keyboard and menus, placeholders, selected-file inspector | Matched native shell/covers; large grid, wheels/trackpad, zoom, narrowing and keyboard tests; hide/dock/resize inspector as optional states |
+| Window and library | Search and Ask Catalog, source/drive rail, covers and per-file list, keyboard and menus, placeholders, selected-file inspector | Matched native shell/covers; large grid, wheels/trackpad, zoom, narrowing and keyboard tests; hide/dock/resize inspector as optional states. The prototype grouped metadata list is fixture-verified only; Tk per-file columns and native list comparison remain open |
 | TV grouping | One cover per show, counts based on cataloged episodes, inline expansion, season filter, episode information | Same fixture natively; across-drive counts and empty, inline, selected-episode states |
 | Drive inventory | Add, labels, saved location, scan progress, refresh, offline inventory and sorting/filtering | Disposable Tk databases and mounted fixture trees; revision, rescan, migration and cancellation tests, no live drives by default |
 | Library actions → Drive labels | Copy a saved label, browse its inventory, or relabel it without touching the volume | Test each action with a disconnected fixture; verify relabel preserves inventory, artwork and saved device paths, and rejects conflicting labels |
