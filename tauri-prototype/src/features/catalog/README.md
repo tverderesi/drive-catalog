@@ -113,12 +113,14 @@ the initial view is always Covers. Both views display the same validated,
 sorted, drive-projected entries and share the inspector selection. The list
 shows title, year, creator and saved drive labels, not file paths, sizes or
 other values absent from the projection. Shows expand to their episode controls
-in both views. A view change remounts the episode panel, so the panel's local
-season filter resets; the selected entry/episode still belongs to the hook.
+in both views. The hook owns the season for the active show and drive scope,
+so switching presentation does not reset the inline filter or inspector.
 
 | Starting state | User action | Outcome |
 | --- | --- | --- |
-| Covers or list | Change view | Keep search, filters, sort, selected entry and inspector; make no catalog request |
+| Covers or list | Change view | Keep search, filters, sort, selected show, season, episode and inspector; make no catalog request |
+| Expanded show | Change drive scope | Start at All seasons in the new scope and clear the episode selection |
+| Expanded show | Change season | Keep the selected show and clear the old episode selection |
 | List | Tab to a title, press Enter | Select the row and update its inspector, or toggle a show's episode panel |
 | List | Search or filter to no results | Announce the same empty state and hide the unavailable selection |
 | List | Select an Ask Catalog result | Clear conflicting filters, reveal the result, focus its title and expand a show |
@@ -126,4 +128,6 @@ season filter resets; the selected entry/episode still belongs to the hook.
 
 The catalog browser suite tests the view switch, search/sort, keyboard
 selection, inspector continuity, empty results, Ask Catalog focus, and the
-localized table. This is not Tk per-file list parity or native verification.
+localized table. It also checks that season 2 and its selected episode survive
+a Covers → List → Covers round trip and reset when a different drive is
+selected. This is not Tk per-file list parity or native verification.

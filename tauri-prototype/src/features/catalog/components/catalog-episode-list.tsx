@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '../../../design_system/ui/button.tsx'
 import { Label } from '../../../design_system/ui/label.tsx'
@@ -8,18 +7,16 @@ import { episodeKey, seasonNumbers, type CatalogEntry } from '../entities/catalo
 
 export function CatalogEpisodeList({ show }: { show: Extract<CatalogEntry, { kind: 'show' }> }) {
   const { t } = useTranslation()
-  const { selectedEpisode, setEpisodeSelection } = useCatalogContext()
-  const [season, setSeason] = useState<number>()
+  const { selectedEpisode, setEpisodeSelection, seasonFilter, setSeasonFilter } = useCatalogContext()
   const seasons = seasonNumbers(show.episodes)
-  const rows = show.episodes.filter(row => !season || row.season === season)
+  const rows = show.episodes.filter(row => seasonFilter === undefined || row.season === seasonFilter)
     .sort((left, right) => left.season - right.season || left.number - right.number)
   return <section aria-label={t('episodesFor', { title: show.title })} className="space-y-3 rounded-lg border bg-background p-3">
     <header className="flex flex-wrap items-center justify-between gap-2">
       <h2 className="font-bold">{show.title}</h2>
       <Label htmlFor="episode-season" className="sr-only">{t('season')}</Label>
-      <NativeSelect id="episode-season" size="sm" value={season ?? ''} onChange={event => {
-        setSeason(event.target.value ? Number(event.target.value) : undefined)
-        setEpisodeSelection(undefined)
+      <NativeSelect id="episode-season" size="sm" value={seasonFilter ?? ''} onChange={event => {
+        setSeasonFilter(event.target.value ? Number(event.target.value) : undefined)
       }}>
         <NativeSelectOption value="">{t('allSeasons')}</NativeSelectOption>
         {seasons.map(season => <NativeSelectOption key={season} value={season}>
