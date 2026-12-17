@@ -12,6 +12,7 @@
   "askDescription": "Encontre mídias por título, criador ou unidade. Perguntas como “Onde está Night Bus?” ficam neste dispositivo.",
   "askHint": "Título, unidade ou “Onde está…?”",
   "browseKeys": "Setas: mover · Enter: abrir · Esc: limpar seleção",
+  "catalogView": "Visualização do catálogo",
   "close": "Fechar",
   "commandDescription": "Busque e execute um comando do catálogo.",
   "commandEmpty": "Nenhum comando encontrado.",
@@ -39,6 +40,8 @@
   "inspectorPlacement": "Posição do inspetor",
   "language": "Idioma",
   "library": "Biblioteca",
+  "listBrowseKeys": "Tab: mover · Enter: abrir · Esc: limpar seleção",
+  "listView": "Vista em lista",
   "loading": "Carregando catálogo de exemplo…",
   "lookOnline": "Buscar online…",
   "minutesValue": "{{minutes}} min",
@@ -63,5 +66,7 @@
   "technicalDetails": "Detalhes técnicos",
   "titleSort": "Título",
   "trashFile": "Mover para a lixeira…",
+  "viewOptions": "Opções de visualização",
+  "year": "Ano",
   "yearSort": "Mais recentes primeiro"
 }

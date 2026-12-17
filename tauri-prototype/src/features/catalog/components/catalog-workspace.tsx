@@ -6,6 +6,7 @@ import { CatalogSidebar } from './catalog-sidebar.tsx'
 import { CatalogInspector } from './catalog-inspector.tsx'
 import { CatalogResults } from './catalog-results.tsx'
 
+import { useCatalogContext } from '../context/catalog-context.tsx'
 import type { InspectorDock } from '../entities/catalog.ts'
 
 const defaultWidth = 318
@@ -14,6 +15,7 @@ const maximum = 440
 
 export function CatalogWorkspace() {
   const { t } = useTranslation()
+  const { view } = useCatalogContext()
   const [visible, setVisible] = useState(true)
   const [width, setWidth] = useState(defaultWidth)
   const [dock, setDock] = useState<InspectorDock>('right')
@@ -43,7 +45,7 @@ export function CatalogWorkspace() {
       {dock === 'right' && inspector}
     </div>
     <footer className="flex flex-wrap items-center justify-between gap-2 bg-library-footer px-4 py-2 text-xs text-muted-foreground">
-      <span>{t('prototype')}</span><span>{t('browseKeys')}</span>
+      <span>{t('prototype')}</span><span>{t(view === 'list' ? 'listBrowseKeys' : 'browseKeys')}</span>
     </footer>
   </div>
 }

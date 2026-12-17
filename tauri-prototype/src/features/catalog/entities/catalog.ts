@@ -63,6 +63,7 @@ export type CatalogEntry = z.infer<typeof item>
 export const catalogFilters = ['all', 'movie', 'show'] as const
 export type Filter = typeof catalogFilters[number]
 export type Sort = 'title' | 'year'
+export type CatalogView = 'covers' | 'list'
 export type InspectorDock = 'left' | 'right'
 
 const normalize = (text: string, locale: string) =>
@@ -90,4 +91,4 @@ export function scoreCatalogSearch(query: string, keywords: readonly string[], l
   return values.some(value => value.includes(term)) ? 0.6 : 0
 }
 
-export const coverDomId = (id: string) => 'catalog-cover-' + encodeURIComponent(id)
+export const catalogResultDomId = (id: string) => 'catalog-result-' + encodeURIComponent(id)

@@ -7,14 +7,18 @@ import { Label } from '../../../design_system/ui/label.tsx'
 import { NativeSelect, NativeSelectOption } from '../../../design_system/ui/native-select.tsx'
 import { KeyboardGrid, gridColumnCount } from '@tverderesi/tessellate/keyboard-grid'
 import { useCatalogContext } from '../context/catalog-context.tsx'
-import { coverDomId, seasonNumbers } from '../entities/catalog.ts'
+import { catalogResultDomId, seasonNumbers } from '../entities/catalog.ts'
+import { CatalogList } from './catalog-list.tsx'
 import { CatalogEpisodeList } from './catalog-episode-list.tsx'
 
 const languageNames = { en: 'English', 'pt-BR': 'Português (Brasil)', es: 'Español' }
 
 export function CatalogResults() {
   const { t, i18n } = useTranslation()
-  const { filter, sort, setSort, entries } = useCatalogContext()
+  const { filter, sort, setSort, entries, view, state, retry, reveal } = useCatalogContext()
+  useEffect(() => {
+    if (reveal) document.getElementById(catalogResultDomId(reveal.id))?.focus()
+  }, [reveal])
 
   return <>
     <header className="flex flex-wrap items-start justify-between gap-3 border-b-[3px] border-library-divider px-2 pb-3 lg:shrink-0 lg:px-[9px] lg:pb-[18px] lg:pt-5">
@@ -39,14 +43,18 @@ export function CatalogResults() {
       </div>
     </header>
     <div className="mt-[5px] min-h-0 lg:flex-1 lg:overflow-y-auto">
-      <CoverResults />
+      {state === 'pending' ? <p role="status">{t('loading')}</p> :
+        state === 'error' ? <div role="alert" className="flex flex-wrap items-center gap-2">
+          {t('error')} <Button type="button" variant="outline" onClick={() => { void retry() }}>{t('retry')}</Button>
+        </div> : entries.length === 0 ? <p role="status">{t('empty')}</p> :
+          view === 'list' ? <CatalogList /> : <CoverResults />}
     </div>
   </>
 }
 
 function CoverResults() {
   const { t } = useTranslation()
-  const { entries, state, retry, selected, setSelection, reveal } = useCatalogContext()
+  const { entries, selected, setSelection } = useCatalogContext()
   const container = useRef<HTMLUListElement>(null)
   const [columns, setColumns] = useState(1)
   useEffect(() => {
@@ -57,17 +65,7 @@ function CoverResults() {
     observer.observe(list)
     measure()
     return () => observer.disconnect()
-  }, [state, entries.length])
-  useEffect(() => {
-    if (reveal) document.getElementById(coverDomId(reveal.id))?.focus()
-  }, [reveal])
-  if (state === 'pending') return <p role="status">{t('loading')}</p>
-  if (state === 'error') {
-    return <div role="alert" className="flex flex-wrap items-center gap-2">
-      {t('error')} <Button type="button" variant="outline" onClick={() => { void retry() }}>{t('retry')}</Button>
-    </div>
-  }
-  if (entries.length === 0) return <p role="status">{t('empty')}</p>
+  }, [entries.length])
 
   const show = selected?.kind === 'show' ? selected : undefined
   const showIndex = show ? entries.findIndex(entry => entry.id === show.id) : -1
@@ -75,7 +73,7 @@ function CoverResults() {
 
   const rows = entries.map(entry => (
     <li key={`cover-${entry.id}`} className="min-w-0">
-      <button id={coverDomId(entry.id)} type="button" data-grid-keyboard aria-pressed={selected?.id === entry.id}
+      <button id={catalogResultDomId(entry.id)} type="button" data-grid-keyboard aria-pressed={selected?.id === entry.id}
         aria-expanded={entry.kind === 'show' ? show?.id === entry.id : undefined}
         className="grid min-h-[246px] w-full min-w-0 content-start gap-0.5 rounded-xl px-2 pt-1.5 pb-2 text-start focus-visible:-outline-offset-2 lg:px-[8px] lg:pt-[8px] hover:bg-muted aria-pressed:bg-secondary"
         onClick={() => setSelection(entry.kind === 'show' && show?.id === entry.id ? undefined : entry.id)}
