@@ -4,8 +4,28 @@ pub fn read_fixture() -> Result<serde_json::Value, &'static str> {
         .map_err(|_| "invalid_fixture")
 }
 
+/// Fictional saved file rows; this command does not open a catalog or resolve mounts.
+pub fn read_organized_fixture() -> Result<serde_json::Value, &'static str> {
+    serde_json::from_str(include_str!("../../../fixtures/organized-inventory.json"))
+        .map_err(|_| "invalid_fixture")
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn organized_fixture_contains_only_synthetic_relative_file_rows() {
+        let fixture = super::read_organized_fixture().unwrap();
+        let rows = fixture.as_array().unwrap();
+        assert_eq!(rows.len(), 8);
+        for row in rows {
+            assert_eq!(row.as_object().unwrap().len(), 5);
+            let path = row["relativePath"].as_str().unwrap();
+            assert!(!path.contains(':') && !path.contains('\\'));
+            assert!(path.split('/').all(|part| !matches!(part, "" | "." | "..")));
+            assert!(row["sizeBytes"].as_u64().is_some());
+        }
+    }
+
     #[test]
     fn sample_contract_excludes_path_and_write_data() {
         let data = super::read_fixture().unwrap();

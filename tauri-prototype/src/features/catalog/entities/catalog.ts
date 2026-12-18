@@ -63,7 +63,9 @@ export type CatalogEntry = z.infer<typeof item>
 export const catalogFilters = ['all', 'movie', 'show'] as const
 export type Filter = typeof catalogFilters[number]
 export type Sort = 'title' | 'year'
-export type CatalogView = 'covers' | 'list'
+export const catalogViews = ['covers', 'list', 'organized'] as const
+export type CatalogView = typeof catalogViews[number]
+export const isCatalogView = (value: string): value is CatalogView => catalogViews.some(view => view === value)
 export type InspectorDock = 'left' | 'right'
 
 const normalize = (text: string, locale: string) =>

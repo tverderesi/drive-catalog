@@ -131,3 +131,29 @@ selection, inspector continuity, empty results, Ask Catalog focus, and the
 localized table. It also checks that season 2 and its selected episode survive
 a Covers → List → Covers round trip and reset when a different drive is
 selected. This is not Tk per-file list parity or native verification.
+
+### Organized view (fictional files)
+
+**View options → Organized view** opens a per-file inventory distinct from the
+grouped movie/show list. The five columns match Tk: category, saved drive
+label, relative path, resolution and size. Column headers sort the displayed
+records; the default groups by category, then drive and path. The rail filters
+by category and saved drive label; search matches path or drive. Music and OS
+artifacts are not included, matching Tk's Organized query. Unknown resolution
+is not inferred from a filename.
+
+| Starting state | User action | Outcome |
+| --- | --- | --- |
+| Covers or List | Open Organized view | Validate the separate fixture; leave the previous cover and inspector settings intact |
+| Organized view | Filter, search or sort | Reproject cached files; never resolve a path, open a file or call the bridge again |
+| Organized view | Invalid response or bridge failure | Show a retryable error, not an empty inventory |
+| Organized view | Return to Covers/List | Restore the cover controls and inspector; the explicit search and drive scope remain shared |
+| Organized view | Choose an Ask Catalog media result | Return to Covers to reveal the selected title; Ask Catalog continues to search media |
+
+The read-only Tauri command accepts no path and returns only embedded fictional
+records. The same fixture also drives the browser. There is no SQLite import,
+mount discovery, file action or real catalog connection. Compare the fixture
+against Tk's actual query with `python3 scripts/test_organized_inventory_fixture.py`
+from this directory. Unit tests validate the payload and sorting; Playwright
+checks filtering with networking disabled after fixture load and the view switch.
+Neither verification changes the native visual gate or proves live catalog parity.
