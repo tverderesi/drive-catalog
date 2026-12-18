@@ -455,3 +455,67 @@ test('switching between Covers and List preserves the active show season until i
   await expect(panel.getByRole('button')).toHaveCount(3)
   await expect(episode).toHaveAttribute('aria-pressed', 'false')
 })
+
+test('Organized view browses saved file rows offline without changing the cover selection', async ({ page, context }, testInfo) => {
+  await page.goto('/')
+  const cover = page.getByRole('button', { name: /Night Bus.*ARCHIVE_01/ })
+  await cover.click()
+  await expect(cover).toHaveAttribute('aria-pressed', 'true')
+
+  async function chooseView(name: string) {
+    await page.getByRole('button', { name: 'View options' }).click()
+    await page.getByRole('menuitemradio', { name, exact: true }).click()
+  }
+  await chooseView('Organized view')
+  const table = page.getByRole('table', { name: 'Organized view' })
+  await expect(table.getByRole('row')).toHaveCount(9)
+  await context.setOffline(true)
+  await expect(table.getByRole('columnheader', { name: 'Category' })).toHaveAttribute('aria-sort', 'ascending')
+  await expect(table.getByText('Pictures/Fictional Coast.jpg')).toBeVisible()
+  await page.screenshot({ path: testInfo.outputPath('snapshot-organized.png'), animations: 'disabled' })
+  await page.getByRole('button', { name: 'ARCHIVE_02', exact: true }).click()
+  await expect(table.getByText('Pictures/Fictional Coast.jpg')).toBeVisible()
+  await expect(table.getByText('Movies/Night Bus (2025).mkv')).toHaveCount(0)
+  await page.getByRole('button', { name: 'All drives', exact: true }).click()
+  await page.getByRole('button', { name: 'TV shows', exact: true }).click()
+  await expect(table.getByRole('row')).toHaveCount(3)
+  await table.getByRole('button', { name: 'Size', exact: true }).press('Enter')
+  await expect(table.getByRole('row').nth(1)).toContainText('S01E02')
+  await table.getByRole('button', { name: 'Size', exact: true }).press('Enter')
+  await expect(table.getByRole('row').nth(1)).toContainText('S01E01')
+  await page.getByRole('searchbox', { name: 'Search' }).fill('missing')
+  await expect(page.getByRole('status')).toContainText('No matching files.')
+  await page.getByRole('searchbox', { name: 'Search' }).fill('')
+  await page.getByLabel('Language').selectOption('pt-BR')
+  await expect(page.getByRole('table', { name: 'Visualização organizada' })).toContainText('S01E01')
+  await page.getByLabel('Idioma').selectOption('en')
+  await chooseView('Cover grid')
+  await expect(cover).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('the organized desktop boundary rejects a malformed file response and retries explicitly', async ({ page }) => {
+  await page.addInitScript(() => {
+    let count = 0
+    Object.assign(window, { isTauri: true, __TAURI_INTERNALS__: {
+      invoke: async (command: string, params: object = {}) => {
+        if (Object.keys(params).length !== 0) throw new Error('Fixture commands must have no parameters')
+        if (command === 'read_fixture_catalog') return []
+        if (command !== 'read_fixture_organized_inventory') throw new Error('Unexpected desktop command')
+        count += 1
+        return [{
+          category: 'picture', drive: 'ARCHIVE_02',
+          relativePath: count === 1 ? '/invalid/unsafe.jpg' : 'Pictures/Example.jpg',
+          resolution: null, sizeBytes: 1024,
+        }]
+      },
+    } })
+  })
+  await page.goto('/')
+  await page.getByRole('button', { name: 'View options' }).click()
+  await page.getByRole('menuitemradio', { name: 'Organized view', exact: true }).click()
+  await expect(page.getByRole('alert')).toContainText('Could not read the sample file inventory.')
+  await expect(page.getByText('/invalid/unsafe.jpg')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Retry' }).click()
+  await expect(page.getByRole('table', { name: 'Organized view' })).toContainText('Pictures/Example.jpg')
+  await expect(page.getByRole('alert')).toHaveCount(0)
+})

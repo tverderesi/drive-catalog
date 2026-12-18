@@ -5,3 +5,9 @@ export async function readCatalogPayload(): Promise<unknown> {
   if (import.meta.env.DEV) return (await import('../../fixtures/catalog.json')).default
   throw new Error('Desktop runtime unavailable')
 }
+
+export async function readOrganizedInventoryPayload(): Promise<unknown> {
+  if (isTauri()) return invoke<unknown>('read_fixture_organized_inventory')
+  if (import.meta.env.DEV) return (await import('../../fixtures/organized-inventory.json')).default
+  throw new Error('Desktop runtime unavailable')
+}

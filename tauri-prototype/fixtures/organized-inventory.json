@@ -1,0 +1,10 @@
+[
+  {"category":"movie","drive":"ARCHIVE_01","relativePath":"Movies/Night Bus (2025).mkv","resolution":"2160P","sizeBytes":4387293752},
+  {"category":"show","drive":"ARCHIVE_01","relativePath":"TV Shows/Caldera Station/Caldera Station S01E01.mkv","resolution":"1080P","sizeBytes":1875000000},
+  {"category":"show","drive":"ARCHIVE_02","relativePath":"TV Shows/Caldera Station/Caldera Station S01E02.mkv","resolution":"1080P","sizeBytes":1610000000},
+  {"category":"picture","drive":"ARCHIVE_02","relativePath":"Pictures/Fictional Coast.jpg","resolution":null,"sizeBytes":3290051},
+  {"category":"game","drive":"ARCHIVE_01","relativePath":"Games/Fictional Puzzle.gba","resolution":null,"sizeBytes":1048576},
+  {"category":"software","drive":"ARCHIVE_02","relativePath":"Software/Fictional Installer.pkg","resolution":null,"sizeBytes":30822400},
+  {"category":"disc","drive":"ARCHIVE_01","relativePath":"Disc Images/Fictional Disc.iso","resolution":null,"sizeBytes":524288000},
+  {"category":"other","drive":"ARCHIVE_02","relativePath":"Notes/Fictional Notes.txt","resolution":null,"sizeBytes":1640}
+]
