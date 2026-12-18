@@ -2,7 +2,7 @@
 use rusqlite::{params, Connection, OpenFlags};
 use std::{fs::File, io::Read, path::Path, time::Duration};
 
-use super::backup::{BackupReader, CatalogSummary, Page};
+use super::backup::{BackupReader, CatalogSummary, OrganizedBackupReader, OrganizedBackupRow, OrganizedTitlePage, Page};
 
 pub struct SqliteBackup<'a>(pub &'a Path);
 
@@ -12,6 +12,54 @@ impl BackupReader for SqliteBackup<'_> {
     fn read(&self, page: Page) -> rusqlite::Result<Vec<CatalogSummary>> {
         let db = open_read_only(self.0)?;
         read_page(&db, page)
+    }
+}
+
+impl OrganizedBackupReader for SqliteBackup<'_> {
+    type Error = rusqlite::Error;
+
+    fn read_organized(&self, page: OrganizedTitlePage) -> rusqlite::Result<Vec<OrganizedBackupRow>> {
+        let db = open_read_only(self.0)?;
+        let page = page.0;
+        // Filter explicitly saved titles and categories before applying the page.
+        // Keep absolute/malformed paths outside this projection. Never read a mount
+        // or export raw metadata, roots, artwork, or notes.
+        let mut statement = db.prepare(
+            "WITH source AS (
+                SELECT f.drive, f.path, f.size, f.resolution,
+                       replace(f.path, char(92), '/') AS relative_path,
+                       CASE WHEN length(CAST(d.fields AS blob)) <= 16384 AND json_valid(d.fields)
+                            THEN d.fields END AS metadata
+                  FROM files f JOIN drives ON drives.label = f.drive
+                  JOIN file_details d ON d.drive = f.drive AND d.path = f.path
+             ), tagged AS (
+                SELECT *, json_extract(metadata, '$.Title') AS title,
+                          json_extract(metadata, '$.Category') AS category
+                  FROM source
+             )
+             SELECT drive, relative_path, size, category, resolution FROM tagged
+             WHERE json_type(metadata, '$.Title') = 'text' AND instr(lower(title), lower(?3)) > 0
+               AND category IN ('Disc images', 'Games', 'Movies & videos', 'Other', 'Pictures', 'Software', 'TV shows')
+               AND typeof(size) = 'integer' AND size >= 0
+               AND length(drive) BETWEEN 1 AND 255 AND length(resolution) <= 128
+               AND length(relative_path) BETWEEN 1 AND 2048
+               AND instr(relative_path, char(0)) = 0 AND instr(relative_path, ':') = 0
+               AND instr('/' || relative_path || '/', '//') = 0
+               AND instr('/' || relative_path || '/', '/../') = 0
+               AND instr('/' || relative_path || '/', '/./') = 0
+             ORDER BY category, drive, path LIMIT ?1 OFFSET ?2",
+        )?;
+        let rows = statement.query_map(params![page.limit, page.offset, page.search], |row| {
+            Ok(OrganizedBackupRow {
+                drive: row.get(0)?,
+                relative_path: row.get(1)?,
+                size_bytes: u64::try_from(row.get::<_, i64>(2)?)
+                    .map_err(|_| rusqlite::Error::InvalidQuery)?,
+                category: row.get(3)?,
+                resolution: row.get(4)?,
+            })
+        })?;
+        rows.collect()
     }
 }
 

@@ -71,3 +71,4 @@ jobs:
           test ! -e "$backup-wal"
           test ! -e "$backup-shm"
           test ! -e "$backup-journal"
+          python3 scripts/check-organized-backup.py "$bin"
