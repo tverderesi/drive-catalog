@@ -1,8 +1,8 @@
 use std::{ffi::OsString, io, path::PathBuf};
 
-use crate::catalog::{backup::{BackupReader, Page}, sqlite_compat::SqliteBackup};
+use crate::catalog::{backup::{BackupReader, OrganizedBackupReader, OrganizedTitlePage, Page}, sqlite_compat::SqliteBackup};
 
-pub fn inspect(args: impl Iterator<Item = OsString>) -> Result<(), ()> {
+pub fn inspect(args: impl Iterator<Item = OsString>, organized: bool) -> Result<(), ()> {
     let mut args = args.collect::<Vec<_>>().into_iter();
     let path = PathBuf::from(args.next().ok_or(())?);
     let (offset, limit, query) = if let Some(offset) = args.next() {
@@ -16,8 +16,13 @@ pub fn inspect(args: impl Iterator<Item = OsString>) -> Result<(), ()> {
     if args.next().is_some() {
         return Err(());
     }
-    let page = Page::new(offset, limit, &query).ok_or(())?;
-    let rows = SqliteBackup(&path).read(page).map_err(|_| ())?;
-    let output = rows.iter().map(|row| row.json()).collect::<Vec<_>>();
+    let reader = SqliteBackup(&path);
+    let output = if organized {
+        let page = OrganizedTitlePage::new(offset, limit, &query).ok_or(())?;
+        reader.read_organized(page).map_err(|_| ())?.iter().map(|row| row.json()).collect::<Vec<_>>()
+    } else {
+        let page = Page::new(offset, limit, &query).ok_or(())?;
+        reader.read(page).map_err(|_| ())?.iter().map(|row| row.json()).collect::<Vec<_>>()
+    };
     serde_json::to_writer(io::stdout().lock(), &output).map_err(|_| ())
 }
