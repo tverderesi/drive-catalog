@@ -1,6 +1,6 @@
 use std::{ffi::OsString, io, path::PathBuf};
 
-use crate::catalog::{backup::{BackupReader, OrganizedBackupReader, OrganizedTitlePage, Page}, sqlite_compat::SqliteBackup};
+use crate::catalog::{backup::{BackupReader, DuplicateBackupPage, DuplicateBackupReader, OrganizedBackupReader, OrganizedTitlePage, Page}, sqlite_compat::SqliteBackup};
 
 pub fn inspect(args: impl Iterator<Item = OsString>, organized: bool) -> Result<(), ()> {
     let mut args = args.collect::<Vec<_>>().into_iter();
@@ -25,4 +25,21 @@ pub fn inspect(args: impl Iterator<Item = OsString>, organized: bool) -> Result<
         reader.read(page).map_err(|_| ())?.iter().map(|row| row.json()).collect::<Vec<_>>()
     };
     serde_json::to_writer(io::stdout().lock(), &output).map_err(|_| ())
+}
+
+pub fn inspect_duplicates(args: impl Iterator<Item = OsString>) -> Result<(), ()> {
+    let mut args = args;
+    let path = PathBuf::from(args.next().ok_or(())?);
+    let mut text = || args.next().ok_or(())?.into_string().map_err(|_| ());
+    let offset = text()?.parse::<u32>().map_err(|_| ())?;
+    let limit = text()?.parse::<u32>().map_err(|_| ())?;
+    let title = text()?;
+    let drive = text()?;
+    let category = text()?;
+    if args.next().is_some() {
+        return Err(());
+    }
+    let page = DuplicateBackupPage::new(offset, limit, &title, &drive, &category).ok_or(())?;
+    let report = SqliteBackup(&path).read_duplicates(page).map_err(|_| ())?;
+    serde_json::to_writer(io::stdout().lock(), &report.json()).map_err(|_| ())
 }
