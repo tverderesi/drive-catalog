@@ -2,7 +2,7 @@
 use rusqlite::{params, Connection, OpenFlags};
 use std::{fs::File, io::Read, path::Path, time::Duration};
 
-use super::backup::{BackupReader, CatalogSummary, OrganizedBackupReader, OrganizedBackupRow, OrganizedTitlePage, Page};
+use super::backup::{BackupReader, CatalogSummary, DuplicateBackupCopy, DuplicateBackupGroup, DuplicateBackupPage, DuplicateBackupReader, DuplicateBackupResult, OrganizedBackupReader, OrganizedBackupRow, OrganizedTitlePage, Page};
 
 pub struct SqliteBackup<'a>(pub &'a Path);
 
@@ -60,6 +60,37 @@ impl OrganizedBackupReader for SqliteBackup<'_> {
             })
         })?;
         rows.collect()
+    }
+}
+
+impl DuplicateBackupReader for SqliteBackup<'_> {
+    type Error = rusqlite::Error;
+
+    fn read_duplicates(&self, page: DuplicateBackupPage) -> rusqlite::Result<DuplicateBackupResult> {
+        let db = open_read_only(self.0)?;
+        let mut statement = db.prepare(include_str!("duplicate-backup.sql"))?;
+        let mut rows = statement.query(params![page.title, page.drive, page.category, page.limit, page.offset])?;
+        let mut groups: Vec<DuplicateBackupGroup> = Vec::new();
+        let mut has_more = false;
+        while let Some(row) = rows.next()? {
+            let match_key: String = row.get(0)?;
+            if !groups.last().is_some_and(|group| group.match_key == match_key) {
+                groups.push(DuplicateBackupGroup {
+                    match_key,
+                    total_copies: row.get(1)?,
+                    copies: Vec::new(),
+                });
+            }
+            groups.last_mut().ok_or(rusqlite::Error::InvalidQuery)?.copies.push(DuplicateBackupCopy {
+                drive: row.get(2)?,
+                relative_path: row.get(3)?,
+                size_bytes: u64::try_from(row.get::<_, i64>(4)?).map_err(|_| rusqlite::Error::InvalidQuery)?,
+                resolution: row.get(5)?,
+                quality: row.get(6)?,
+            });
+            has_more = row.get(7)?;
+        }
+        Ok(DuplicateBackupResult { groups, has_more })
     }
 }
 

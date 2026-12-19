@@ -74,3 +74,4 @@ jobs:
           test ! -e "$backup-shm"
           test ! -e "$backup-journal"
           python3 scripts/check-organized-backup.py "$bin"
+          python3 scripts/check-duplicate-backup.py "$bin"
