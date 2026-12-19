@@ -8,7 +8,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenu
 import { Input } from '../../../design_system/ui/input.tsx'
 import { Label } from '../../../design_system/ui/label.tsx'
 import { useCatalogContext } from '../context/catalog-context.tsx'
-import { entryDriveLabels, isCatalogView, scoreCatalogSearch } from '../entities/catalog.ts'
+import { entryDriveLabels, isCatalogView, isSavedFileView, scoreCatalogSearch } from '../entities/catalog.ts'
 import type { InspectorDock } from '../entities/catalog.ts'
 
 export function CatalogToolbar({ inspectorVisible, onToggleInspector, dock, onDock }: {
@@ -27,7 +27,7 @@ export function CatalogToolbar({ inspectorVisible, onToggleInspector, dock, onDo
       <div className="relative min-w-0">
         <Search aria-hidden="true" className="pointer-events-none absolute start-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
         <Input id="catalog-search" className="h-8 w-44 max-w-full border-border bg-card ps-8 shadow-none sm:w-64" type="search" value={search}
-          onChange={event => setSearch(event.target.value)} placeholder={t(view === 'organized' ? 'organizedSearchHint' : 'searchHint')} />
+          onChange={event => setSearch(event.target.value)} placeholder={t(isSavedFileView(view) ? 'organizedSearchHint' : 'searchHint')} />
       </div>
       <CommandPalette launcherStyle="toolbar" labels={{ title: t('askCatalog'), description: t('askDescription'),
         input: t('askHint'), empty: t('empty'), close: t('close') }}
@@ -59,7 +59,7 @@ export function CatalogToolbar({ inspectorVisible, onToggleInspector, dock, onDo
             </DropdownMenuRadioGroup>
           </DropdownMenuContent>
         </DropdownMenu>
-        {view !== 'organized' && <Button type="button" variant="ghost" size="icon-sm" aria-expanded={inspectorVisible}
+        {!isSavedFileView(view) && <Button type="button" variant="ghost" size="icon-sm" aria-expanded={inspectorVisible}
           aria-controls={inspectorVisible ? 'selected-file-inspector' : undefined}
           aria-label={t(inspectorVisible ? 'hideInspector' : 'showInspector')}
           title={t(inspectorVisible ? 'hideInspector' : 'showInspector')} onClick={onToggleInspector}>
@@ -78,8 +78,9 @@ export function CatalogToolbar({ inspectorVisible, onToggleInspector, dock, onDo
               <DropdownMenuRadioItem value="covers">{t('covers')}</DropdownMenuRadioItem>
               <DropdownMenuRadioItem value="list">{t('listView')}</DropdownMenuRadioItem>
               <DropdownMenuRadioItem value="organized">{t('organizedView')}</DropdownMenuRadioItem>
+              <DropdownMenuRadioItem value="duplicates">{t('duplicateView')}</DropdownMenuRadioItem>
             </DropdownMenuRadioGroup>
-            {view !== 'organized' && <>
+            {!isSavedFileView(view) && <>
               <DropdownMenuSeparator />
               <DropdownMenuRadioGroup aria-label={t('inspectorPlacement')} value={dock} onValueChange={value => {
                 if (value === 'left' || value === 'right') onDock(value)

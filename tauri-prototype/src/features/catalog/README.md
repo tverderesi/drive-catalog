@@ -157,3 +157,27 @@ against Tk's actual query with `python3 scripts/test_organized_inventory_fixture
 from this directory. Unit tests validate the payload and sorting; Playwright
 checks filtering with networking disabled after fixture load and the view switch.
 Neither verification changes the native visual gate or proves live catalog parity.
+
+### Duplicate Review (fictional files)
+
+View options opens a separate read-only review mode without changing the
+default Covers layout. The parameter-free adapter returns an embedded fixture,
+and the service validates bounded safe relative paths, unique file identity, and
+saved Tk match keys/scores. The entity groups the full projection before testing
+whether any one member matches the current path/drive, drive and category
+filters. If a group matches, it shows every copy across the saved drives, even
+when only one matches the query. The fixtures distinguish editions and episodes
+with Tk's actual match keys. Resolution is an advisory comparison, never a file
+action or a content-equivalence claim.
+
+| State | Event | Outcome |
+| --- | --- | --- |
+| Covers/List | Open Duplicate Review | Leave cover and inspector state intact; load only the fictional projection |
+| Review loaded | Change search, category or drive | Select full matching groups from cached rows, without calling the filesystem or the bridge |
+| Review failed | Retry | Reload the bounded fixture; malformed responses never become partial matches |
+| Review loaded | Return to Covers/List | Restore inspector controls; keep existing shared search and drive scope |
+
+Run `python3 scripts/test_duplicate_inventory_fixture.py` to compare the
+fixture with Tk's query. The unit and browser tests verify filtering, intentional
+non-matches, advice, rejected paths, explicit retry, offline interaction and
+translated headings. No database, remount, removal or native UI parity claim.
