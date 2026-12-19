@@ -6,7 +6,7 @@ const relativePath = z.string().min(1).max(1024).refine(
   path => !/[:\\\p{Cc}]/u.test(path) && path.split('/').every(part => part !== '' && part !== '.' && part !== '..'),
   'Expected a normalized relative fixture path',
 )
-const organizedRow = z.object({
+export const organizedRowSchema = z.object({
   category: z.enum(organizedCategories),
   drive: z.string().trim().min(1).max(120),
   relativePath,
@@ -14,11 +14,11 @@ const organizedRow = z.object({
   sizeBytes: z.number().int().nonnegative(),
 }).strict()
 
-export const organizedInventorySchema = z.array(organizedRow).max(2000).refine(
+export const organizedInventorySchema = z.array(organizedRowSchema).max(2000).refine(
   rows => new Set(rows.map(row => JSON.stringify([row.drive, row.relativePath]))).size === rows.length,
   'Duplicate saved file row',
 )
-export type OrganizedRow = z.infer<typeof organizedRow>
+export type OrganizedRow = z.infer<typeof organizedRowSchema>
 export type OrganizedCategory = OrganizedRow['category']
 export type OrganizedFilter = OrganizedCategory | 'all'
 export type OrganizedSortKey = keyof OrganizedRow

@@ -7,7 +7,8 @@ import { Label } from '../../../design_system/ui/label.tsx'
 import { NativeSelect, NativeSelectOption } from '../../../design_system/ui/native-select.tsx'
 import { KeyboardGrid, gridColumnCount } from '@tverderesi/tessellate/keyboard-grid'
 import { useCatalogContext } from '../context/catalog-context.tsx'
-import { catalogResultDomId, seasonNumbers } from '../entities/catalog.ts'
+import { catalogResultDomId, isSavedFileView, seasonNumbers } from '../entities/catalog.ts'
+import { CatalogDuplicateReview } from './catalog-duplicate-review.tsx'
 import { CatalogOrganizedList } from './catalog-organized-list.tsx'
 import { CatalogList } from './catalog-list.tsx'
 import { CatalogEpisodeList } from './catalog-episode-list.tsx'
@@ -22,14 +23,15 @@ export function CatalogResults() {
   }, [reveal])
 
   const isOrganized = view === 'organized'
+  const reviewing = view === 'duplicates'
   return <>
     <header className="flex flex-wrap items-start justify-between gap-3 border-b-[3px] border-library-divider px-2 pb-3 lg:shrink-0 lg:px-[9px] lg:pb-[18px] lg:pt-5">
       <div>
-        <h1 className="text-[30px] font-bold leading-9">{t(isOrganized ? 'organizedView' : filter === 'all' ? 'allFiles' : filter + 'Filter')}</h1>
-        <p className="mt-1 text-sm leading-5 text-muted-foreground">{isOrganized ? t('organizedNotice') : t('resultCount', { count: entries.length })}</p>
+        <h1 className="text-[30px] font-bold leading-9">{t(reviewing ? 'duplicateView' : isOrganized ? 'organizedView' : filter === 'all' ? 'allFiles' : filter + 'Filter')}</h1>
+        <p className="mt-1 text-sm leading-5 text-muted-foreground">{reviewing ? t('duplicateNotice') : isOrganized ? t('organizedNotice') : t('resultCount', { count: entries.length })}</p>
       </div>
       <div className="flex flex-wrap gap-2 lg:pt-1">
-        {!isOrganized && <>
+        {!isSavedFileView(view) && <>
           <Label htmlFor="catalog-sort" className="sr-only">{t('sort')}</Label>
           <NativeSelect id="catalog-sort" size="sm" value={sort}
             onChange={event => setSort(event.target.value === 'year' ? 'year' : 'title')}>
@@ -47,7 +49,7 @@ export function CatalogResults() {
       </div>
     </header>
     <div className="mt-[5px] min-h-0 lg:flex-1 lg:overflow-y-auto">
-      {isOrganized ? <CatalogOrganizedList /> : state === 'pending' ? <p role="status">{t('loading')}</p> :
+      {reviewing ? <CatalogDuplicateReview /> : isOrganized ? <CatalogOrganizedList /> : state === 'pending' ? <p role="status">{t('loading')}</p> :
         state === 'error' ? <div role="alert" className="flex flex-wrap items-center gap-2">
           {t('error')} <Button type="button" variant="outline" onClick={() => { void retry() }}>{t('retry')}</Button>
         </div> : entries.length === 0 ? <p role="status">{t('empty')}</p> :

@@ -519,3 +519,72 @@ test('the organized desktop boundary rejects a malformed file response and retri
   await expect(page.getByRole('table', { name: 'Organized view' })).toContainText('Pictures/Example.jpg')
   await expect(page.getByRole('alert')).toHaveCount(0)
 })
+
+test('Duplicate Review preserves all copies of a matching group while offline', async ({ page, context }, testInfo) => {
+  await page.goto('/')
+  const cover = page.getByRole('button', { name: /Night Bus.*ARCHIVE_01/ })
+  await cover.press('Enter')
+  const views = page.getByRole('button', { name: 'View options' })
+  async function chooseView(name: string) {
+    await views.press('Enter')
+    await page.getByRole('menuitemradio', { name, exact: true }).press('Enter')
+  }
+  await chooseView('Duplicate Review')
+  const film = page.getByRole('region', { name: 'orbital garden 2021', exact: true })
+  await expect(film.getByRole('listitem')).toHaveCount(2)
+  await expect(page.getByRole('heading', { name: 'Duplicate Review' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Hide inspector' })).toHaveCount(0)
+  await expect(page.getByText(/Director Cut|S01E02/)).toHaveCount(0)
+  await page.screenshot({ path: testInfo.outputPath('snapshot-duplicate-review.png'), animations: 'disabled' })
+  await context.setOffline(true)
+  const search = page.getByRole('searchbox', { name: 'Search' })
+  const drives = page.getByRole('navigation', { name: 'Drives', exact: true })
+  await drives.getByRole('button', { name: 'ARCHIVE_02', exact: true }).click()
+  await search.fill('720p')
+  await expect(film.getByText('Drive: ARCHIVE_01', { exact: true })).toBeVisible()
+  await expect(film.getByText('Drive: ARCHIVE_02', { exact: true })).toBeVisible()
+  await expect(film.getByText('Higher resolution', { exact: true })).toBeVisible()
+  await expect(film.getByText('Lower resolution', { exact: true })).toBeVisible()
+  await expect(film.getByRole('button')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Pictures', exact: true }).click()
+  await expect(page.getByRole('status')).toContainText('No matching duplicate groups.')
+  await page.getByRole('button', { name: 'All files', exact: true }).click()
+  await page.getByLabel('Language').selectOption('pt-BR')
+  await expect(page.getByRole('heading', { name: 'Revisão de duplicatas' })).toBeVisible()
+  await page.getByLabel('Idioma').selectOption('es')
+  await expect(page.getByRole('heading', { name: 'Revisión de duplicados' })).toBeVisible()
+  await page.getByLabel('Idioma').selectOption('en')
+  await search.fill('')
+  await drives.getByRole('button', { name: 'All drives', exact: true }).click()
+  await chooseView('Cover grid')
+  await expect(cover).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('Duplicate Review rejects an invalid desktop fixture and retries without a path', async ({ page }) => {
+  await page.addInitScript(() => {
+    let attempts = 0
+    Object.assign(window, { isTauri: true, __TAURI_INTERNALS__: {
+      invoke: async (command: string, params: object = {}) => {
+        if (Object.keys(params).length) throw new Error('Fixture commands take no arguments')
+        if (command === 'read_fixture_catalog') return []
+        if (command !== 'read_fixture_duplicate_inventory') throw new Error('Unexpected desktop command')
+        const sample = {
+          category: 'picture', resolution: null, sizeBytes: 12, matchKey: 'file:sample.jpg', quality: 0,
+        }
+        attempts += 1
+        return [
+          { ...sample, drive: 'OFFLINE_A', relativePath: attempts === 1 ? '/bad/sample.jpg' : 'Photos/sample.jpg' },
+          { ...sample, drive: 'OFFLINE_B', relativePath: 'Archive/sample.jpg' },
+        ]
+      },
+    } })
+  })
+  await page.goto('/')
+  await page.getByRole('button', { name: 'View options' }).click()
+  await page.getByRole('menuitemradio', { name: 'Duplicate Review', exact: true }).click()
+  await expect(page.getByRole('alert')).toContainText('Could not read the sample duplicate inventory.')
+  await expect(page.getByText('/bad/sample.jpg')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Retry' }).click()
+  await expect(page.getByRole('region', { name: 'sample.jpg', exact: true }).getByRole('listitem')).toHaveCount(2)
+  await expect(page.getByRole('alert')).toHaveCount(0)
+})

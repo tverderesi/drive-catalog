@@ -31,8 +31,8 @@ fn main() {
     }
     let builder = tauri::Builder::default();
     #[cfg(feature = "parity-capture")]
-    let builder = builder.invoke_handler(tauri::generate_handler![delivery::read_fixture_catalog, delivery::read_fixture_organized_inventory, parity_visual_ready]);
+    let builder = builder.invoke_handler(tauri::generate_handler![delivery::read_fixture_catalog, delivery::read_fixture_organized_inventory, delivery::read_fixture_duplicate_inventory, parity_visual_ready]);
     #[cfg(not(feature = "parity-capture"))]
-    let builder = builder.invoke_handler(tauri::generate_handler![delivery::read_fixture_catalog, delivery::read_fixture_organized_inventory]);
+    let builder = builder.invoke_handler(tauri::generate_handler![delivery::read_fixture_catalog, delivery::read_fixture_organized_inventory, delivery::read_fixture_duplicate_inventory]);
     builder.run(tauri::generate_context!()).expect("could not open the Drive Catalog prototype");
 }

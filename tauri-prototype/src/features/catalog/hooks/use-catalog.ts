@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { catalogDriveLabels, episodeKey, projectForDrive, visibleEntries, type CatalogView, type Filter, type Sort } from '../entities/catalog.ts'
+import { catalogDriveLabels, episodeKey, isSavedFileView, projectForDrive, visibleEntries, type CatalogView, type Filter, type Sort } from '../entities/catalog.ts'
 import { filterOrganizedRows, type OrganizedFilter, type OrganizedSort, type OrganizedSortKey } from '../entities/organized-inventory.ts'
-import { readCatalog, readOrganizedInventory } from '../services/read-catalog.ts'
+import { reviewDuplicates } from '../entities/duplicate-inventory.ts'
+import { readCatalog, readDuplicateInventory, readOrganizedInventory } from '../services/read-catalog.ts'
 
 export function useCatalog(locale: string) {
   const query = useQuery({ queryKey: ['prototype-catalog'], queryFn: readCatalog, staleTime: Infinity, retry: false })
@@ -14,6 +15,11 @@ export function useCatalog(locale: string) {
   const [organizedSort, setOrganizedSort] = useState<OrganizedSort>({ key: 'category', descending: false })
   const organizedQuery = useQuery({ queryKey: ['prototype-organized-inventory'], queryFn: readOrganizedInventory,
     enabled: view === 'organized', staleTime: Infinity, retry: false })
+  const duplicateQuery = useQuery({ queryKey: ['prototype-duplicate-inventory'], queryFn: readDuplicateInventory,
+    enabled: view === 'duplicates', staleTime: Infinity, retry: false })
+  const duplicateGroups = view === 'duplicates'
+    ? reviewDuplicates(duplicateQuery.data ?? [], search, driveFilter, organizedFilter, locale)
+    : []
   const organizedRows = view === 'organized'
     ? filterOrganizedRows(organizedQuery.data ?? [], search, driveFilter, organizedFilter, organizedSort, locale)
     : []
@@ -47,7 +53,7 @@ export function useCatalog(locale: string) {
   }
 
   function revealEntry(id: string) {
-    if (view === 'organized') setView('covers')
+    if (isSavedFileView(view)) setView('covers')
     setSearch('')
     setFilter('all')
     setDriveFilter('')
@@ -60,6 +66,7 @@ export function useCatalog(locale: string) {
     entries, selected, selectedEpisode, setEpisodeSelection, setSelection, seasonFilter, setSeasonFilter,
     search, setSearch, filter, setFilter, sort, setSort, view, setView,
     state: query.status, retry: query.refetch,
+    duplicates: { groups: duplicateGroups, state: duplicateQuery.status, retry: duplicateQuery.refetch },
     organized: { rows: organizedRows, state: organizedQuery.status, retry: organizedQuery.refetch,
       filter: organizedFilter, setFilter: setOrganizedFilter, sort: organizedSort, toggleSort: toggleOrganizedSort },
   }
