@@ -48,7 +48,13 @@ def verify(binary: Path) -> None:
         run(scan, other, movie_root, "Refuse", failed="wrong_catalog")
         assert other.read_bytes() == before
 
-        first = run(scan, db, movie_root, "Movie-only")
+        scan_db = db
+        if sys.platform != "win32":
+            parent_alias = base / "catalog-parent-alias"
+            parent_alias.symlink_to(base.resolve(), target_is_directory=True)
+            scan_db = parent_alias / db.name
+
+        first = run(scan, scan_db, movie_root, "Movie-only")
         second = run(scan, db, tv_root, "Episode-only")
         assert first["files"] == second["files"] == 1
         assert first["sourceId"] != second["sourceId"]
@@ -77,8 +83,20 @@ def verify(binary: Path) -> None:
         assert run(search, db, "", 1, 1) == by_drive
         assert run(search, db, "%", 0, 5) == {"rows": [], "hasMore": False}
         run(search, db, "", 0, 101, failed="invalid_input")
+        if sys.platform != "win32":
+            missing_db = parent_alias / "missing.sqlite3"
+            run(search, missing_db, "", 0, 3, failed="store_unavailable")
+            assert not missing_db.exists()
+            assert run(search, scan_db, "paper moon", 0, 3) == movie_rows
+            assert run(search, scan_db, "episode-only", 0, 3) == by_drive
+            leaf_alias = parent_alias / "catalog-file-alias.sqlite3"
+            leaf_alias.symlink_to(db.resolve())
+            run(search, leaf_alias, "", 0, 3, failed="wrong_catalog")
         assert db.read_bytes() == saved
-        print("Fresh catalog: separate processes found saved movie and episode-only drive after roots went offline; source and search bytes unchanged.")
+        assert (base / "offline-movies" / movie.name).read_bytes() == b"fictional movie bytes"
+        assert (base / "offline-tv" / episode.name).read_bytes() == b"fictional episode bytes"
+        assert not any(db.with_name(db.name + suffix).exists() for suffix in ("-wal", "-shm", "-journal"))
+        print("Fresh catalog: separate processes found saved movie and episode-only drive after roots went offline; source and search bytes unchanged (including parent aliases on Unix).")
 
 
 if __name__ == "__main__":

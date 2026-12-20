@@ -27,6 +27,8 @@ fn storage<T>(result: rusqlite::Result<T>) -> Result<T, FreshError> {
     result.map_err(|_| FreshError::StoreUnavailable)
 }
 
+// Resolve directory aliases (e.g. macOS /var), never the database filename.
+// SQLite still rejects symlinked files with SQLITE_OPEN_NOFOLLOW.
 pub(super) fn catalog_path(path: &Path) -> Result<PathBuf, FreshError> {
     let filename = path.file_name().ok_or(FreshError::InvalidInput)?;
     let parent = path.parent().filter(|parent| !parent.as_os_str().is_empty()).unwrap_or(Path::new("."));
@@ -99,7 +101,7 @@ pub fn search(db: &Path, query: &str, offset: u32, limit: u32) -> Result<Value, 
     if query.len() > 256 || query.chars().any(char::is_control) || !(1..=100).contains(&limit) {
         return Err(FreshError::InvalidInput);
     }
-    let (conn, _) = open(db, false)?;
+    let (conn, _) = open(&catalog_path(db)?, false)?;
     storage(conn.pragma_update(None, "query_only", true))?;
     let mut statement = storage(conn.prepare(
         "SELECT source.id, source.label, video.relative_path, video.title, video.kind, video.size
