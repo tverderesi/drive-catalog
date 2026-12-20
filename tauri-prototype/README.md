@@ -48,9 +48,17 @@ than pretending it is the desktop app. No mutation is available.
 The browser test is not native runtime evidence. On a supported Mac or Windows
 machine, launch the compiled prototype and separately verify the Rust command,
 window/menu behavior and large-catalog scrolling before drawing conclusions.
-Next: characterize the Tk SQLite read contract with disposable copies and port
-bounded read-only listing, then measure grid behavior on the same large fixture
-before adding writing, scans or integrating external services.
+Next: wire explicit folder selection and the fresh Tauri-owned inventory
+into the desktop UI, then measure grid behavior on the same large fixture.
+Tk catalogs are not imported. The window still shows fixtures; the developer
+CLI can rehearse a separate database with disposable media folders only:
+
+    python3 scripts/check-fresh-catalog.py src-tauri/target/debug/drive-catalog-prototype
+
+The check starts a separate process for each scan and search. It takes both
+fictional folders offline before searching, including a search by the drive
+that holds only a TV episode. It checks stable source IDs, read-only browsing,
+bounded pages, and unchanged media. No rescan, metadata editing, or release.
 
 ## UI primitives
 

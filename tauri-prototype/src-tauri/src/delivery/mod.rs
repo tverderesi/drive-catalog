@@ -4,6 +4,7 @@ pub fn read_fixture_catalog() -> Result<serde_json::Value, &'static str> {
 }
 
 pub mod backup_cli;
+pub mod fresh_catalog_cli;
 
 #[tauri::command]
 pub fn read_fixture_organized_inventory() -> Result<serde_json::Value, &'static str> {

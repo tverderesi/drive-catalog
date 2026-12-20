@@ -67,3 +67,4 @@ mod tests {
 
 pub mod backup;
 pub mod sqlite_compat;
+pub mod fresh;
