@@ -11,7 +11,7 @@ authorizes cutover. See [the native visual gate](visual-parity.md).
 | --- | --- | --- |
 | Window and library | Search and Ask Catalog, source/drive rail, covers and per-file list, keyboard and menus, placeholders, selected-file inspector | Matched native shell/covers; large grid, wheels/trackpad, zoom, narrowing and keyboard tests; hide/dock/resize inspector as optional states. The prototype grouped metadata list is fixture-verified only; Tk per-file columns and native list comparison remain open |
 | TV grouping | One cover per show, counts based on cataloged episodes, inline expansion, season filter, episode information | Same fixture natively; across-drive counts and empty, inline, selected-episode states |
-| Drive inventory | Add, labels, saved location, scan progress, refresh, offline inventory and sorting/filtering | Disposable Tk databases and mounted fixture trees; revision, rescan, migration and cancellation tests, no live drives by default |
+| Drive inventory | Add, labels, saved location, scan progress, refresh, offline inventory and sorting/filtering | Fresh Tauri store and explicitly chosen disposable fixture trees; native offline restart, revision, rescan and cancellation evidence; no live drives by default |
 | Library actions → Drive labels | Copy a saved label, browse its inventory, or relabel it without touching the volume | Test each action with a disconnected fixture; verify relabel preserves inventory, artwork and saved device paths, and rejects conflicting labels |
 | Organized view | Browse category groups from the catalog, including offline drives | Fictional per-file view uses the same saved categories, drive labels and columns as the Tk Organized query. Local Tk query and browser fixture proof; native terminal rehearsal compares a saved-title page on a standalone backup. Native Organized GUI, full classification/filter parity, and user-selected source remain open |
 | Organize files on drive | Preview exact destinations before approved moves; keep companion files together, flatten one-file folders, and skip mixed categories and music | Rehearse on a disposable mounted tree; cover stale files, collisions, no overwrite, and success/skip/failure results. Verify only successful moves update inventory and old directories are removed only when empty |
@@ -31,21 +31,21 @@ denied/error-case assertions, and exact CI/per-platform evidence before claiming
 hardening, native parity, or performance wins. Dependency and release gates
 must not be weakened to get a passing result.
 
-## Upgrade and rollback rehearsal
+## Fresh catalog and rollback rehearsal
 
-The existing SQLite projection proves a small read-only query, not upgrade safety.
-Before cutover, build a disposable catalog with the released Tk app. Include
-per-file edits and notes, file and show artwork, an offline drive with a saved
-mount, and a committed edit still in SQLite's write-ahead log. Use SQLite's
-consistent backup mechanism while the fixture is open, not a raw copy of the
-database file and not a Library Sync snapshot.
+Tauri starts with its own empty catalog. Importing a Tk database is not a
+requirement; the read-only Tk CLI comparisons remain reference tests only.
+Before cutover, choose a disposable media folder, add it in Tauri, complete the
+scan, close the app, take the folder offline, and reopen. Check a movie and a
+show found through a drive that holds only an episode. Verify actual media
+bytes stayed unchanged and Tauri never opened a Tk database. The fresh-store
+CLI rehearsal covers separate processes and offline queries; the GUI version
+of that rehearsal remains open.
 
-Open the staged copy in Tauri and compare those records and artwork with the Tk
-reference. Force a staging failure before activation, then reopen the original
-with Tk and verify it is intact, including the committed edit. Rehearse restoring
-the backup to a fresh location and reopening it in Tk as a separate check.
-Record the Tk version, schema revision, and fixture results; do not touch a
-personal catalog or mark this gate complete from the existing projection test.
+Once rescan is implemented, interrupt it after discovering a new file and
+verify that the last complete inventory still loads after restart. A successful
+empty scan must not look like an unavailable drive. Rehearse returning to the
+released Tk app without changing either application's storage or the media.
 
 Performance is a separate gate: after matched visuals, compare launch, resident
 memory, search latency, and scrolling on the same machine with the same
