@@ -10,6 +10,7 @@ separate SQLite adapter. The desktop window still uses sample data.
 | Untracked | Root missing, scan error or bounds exceeded | Do not add a source. |
 | Tracked | Try scanning the same canonical root again | Refuse; rescan and relink are separate future workflows. |
 | Tracked | Search after the folder disappears | Read only the saved catalog, including matches by the drive label of an episode. |
+| Any | Search via a directory alias | Resolve the parent just as for a scan, without following a linked database file or creating a missing one. |
 
 Identity is the app-owned source ID plus the relative path. Display labels
 and filesystem roots are not row identities. Blank search lists rows; title,
@@ -21,4 +22,6 @@ metadata. No automatic discovery, live media actions, network, or Tk import.
 
 The macOS branch workflow exercises the native CLI with
 `scripts/check-fresh-catalog.py`. That proves process restart and offline
-read-only search, not native WebView behavior.
+read-only search, not native WebView behavior. On Unix it also checks that an
+aliased parent works in separate processes, a linked database filename is
+rejected, and the saved bytes remain unchanged.
