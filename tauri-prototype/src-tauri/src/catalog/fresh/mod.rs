@@ -1,4 +1,5 @@
 //! Fresh catalog workflow. The Tk backup adapter is not involved.
+pub mod desktop;
 mod media;
 mod sqlite;
 

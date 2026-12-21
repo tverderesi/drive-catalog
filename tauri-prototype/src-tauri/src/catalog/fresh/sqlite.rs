@@ -97,10 +97,15 @@ pub(super) fn insert(path: &Path, root: &str, label: &str, videos: &[ScannedVide
     Ok(id)
 }
 
-pub fn search(db: &Path, query: &str, offset: u32, limit: u32) -> Result<Value, FreshError> {
+pub(super) fn validate_search(query: &str, limit: u32) -> Result<(), FreshError> {
     if query.len() > 256 || query.chars().any(char::is_control) || !(1..=100).contains(&limit) {
         return Err(FreshError::InvalidInput);
     }
+    Ok(())
+}
+
+pub fn search(db: &Path, query: &str, offset: u32, limit: u32) -> Result<Value, FreshError> {
+    validate_search(query, limit)?;
     let (conn, _) = open(&catalog_path(db)?, false)?;
     storage(conn.pragma_update(None, "query_only", true))?;
     let mut statement = storage(conn.prepare(
