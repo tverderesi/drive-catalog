@@ -49,9 +49,10 @@ fixture commands are restricted to the parity build.
 The browser test is not native runtime evidence. On a supported Mac or Windows
 machine, launch the compiled prototype and separately verify the Rust command,
 window/menu behavior and large-catalog scrolling before drawing conclusions.
-Next: verify the real picker and offline relaunch using the native window,
-then add rescan/interruption and richer inventory views. Tk catalogs are not
-imported. The developer CLI rehearses a separate database with disposable
+Next: verify the real picker and offline relaunch using the native window
+before adding rescan/interruption and richer inventory views. The
+[isolated Linux window rehearsal](src/features/fresh_catalog/README.md#native-window-rehearsal-linux)
+creates its own fictional profile and media. Tk catalogs are not imported. The developer CLI rehearses a separate database with disposable
 media folders only:
 
     python3 scripts/check-fresh-catalog.py src-tauri/target/debug/drive-catalog-prototype
