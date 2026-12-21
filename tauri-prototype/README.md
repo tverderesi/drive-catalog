@@ -9,10 +9,11 @@ Run with Node 24, pnpm 10.33.2 and the [Tauri v2 prerequisites](https://v2.tauri
     pnpm install --frozen-lockfile
     pnpm tauri dev
 
-The first screen is an iTunes-style cover grid with eight fictional entries,
-search, media filters, sorting, poster placeholders, and a read-only inspector.
-English, PT-BR and Spanish use the same translation keys. This is not yet a
-performance measurement or a visual parity claim.
+The normal desktop window starts with a fresh catalog: **Add Drive…** opens
+the native folder picker, then the window lists saved filenames. The browser
+dev gallery and native parity captures still use fictional media, artwork and
+the existing read-only inspector. The real catalog is a flat list for now,
+not a performance measurement or a visual parity claim.
 
 ## Feature map and invariants
 
@@ -30,11 +31,11 @@ storage port only when a second adapter is needed.
 | Search, sort, filter | Hook and entity | Same inventory, different projection |
 | Inspect a result | Hook | File Info shows that visible entry; filtering it out hides the inspector |
 
-The desktop bridge exposes exactly one fixture-only command. It accepts no
-paths or parameters, uses no filesystem APIs, plugins or network access, and
-returns only the fixed fixture. The browser dev route uses the same fixture to
-test UI behavior; a production browser without Tauri shows a load error rather
-than pretending it is the desktop app. No mutation is available.
+The [fresh desktop entry](src/features/fresh_catalog/README.md) uses an
+app-private SQLite file and a native folder picker. The bridge accepts
+search inputs but no filesystem paths. Scan reads media names and sizes;
+browsing uses SQLite only, including after a drive is disconnected. The
+fixture commands are restricted to the parity build.
 
 ## Verification and next slice
 
@@ -48,10 +49,10 @@ than pretending it is the desktop app. No mutation is available.
 The browser test is not native runtime evidence. On a supported Mac or Windows
 machine, launch the compiled prototype and separately verify the Rust command,
 window/menu behavior and large-catalog scrolling before drawing conclusions.
-Next: wire explicit folder selection and the fresh Tauri-owned inventory
-into the desktop UI, then measure grid behavior on the same large fixture.
-Tk catalogs are not imported. The window still shows fixtures; the developer
-CLI can rehearse a separate database with disposable media folders only:
+Next: verify the real picker and offline relaunch using the native window,
+then add rescan/interruption and richer inventory views. Tk catalogs are not
+imported. The developer CLI rehearses a separate database with disposable
+media folders only:
 
     python3 scripts/check-fresh-catalog.py src-tauri/target/debug/drive-catalog-prototype
 
@@ -78,10 +79,10 @@ open `/design-system` for a component and state gallery; production excludes it.
 
 ## Tk SQLite compatibility check
 
-The next slice runs a Rust read-only adapter against a fresh SQLite catalog
-created by the existing Tk initializer and metadata repository, not a
-handwritten copy of their schema. It is test-only: the prototype window still
-reads its embedded fixtures and cannot open a user catalog.
+The historical verification runs a Rust read-only adapter against a
+disposable SQLite catalog created by the existing Tk initializer and metadata
+repository, not a handwritten schema. The normal desktop window does not use
+this adapter.
 
 From `tauri-prototype/`, choose a nonexistent path in a disposable directory:
 
@@ -91,5 +92,5 @@ From `tauri-prototype/`, choose a nonexistent path in a disposable directory:
 The CSV-like projection stays inside the tests. It returns drive label, size,
 and saved title only. Tests check deterministic bounded pages, invalid bounds,
 mount-root and path exclusion by type, missing database refusal, and unchanged
-bytes. CI requires the generated fixture. Artwork, classification, file access,
-and wiring a real catalog into the window remain separate.
+bytes. CI requires the generated fixture. Artwork, metadata, and file actions
+remain separate.

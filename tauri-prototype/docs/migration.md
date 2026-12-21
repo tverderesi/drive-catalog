@@ -39,8 +39,11 @@ Before cutover, choose a disposable media folder, add it in Tauri, complete the
 scan, close the app, take the folder offline, and reopen. Check a movie and a
 show found through a drive that holds only an episode. Verify actual media
 bytes stayed unchanged and Tauri never opened a Tk database. The fresh-store
-CLI rehearsal covers separate processes and offline queries; the GUI version
-of that rehearsal remains open.
+CLI rehearsal covers separate processes and offline queries. The normal
+desktop now exposes Add Drive and a flat searchable browse view; browser IPC
+and native storage tests cover the layers independently. The actual native
+picker and window relaunch, plus grouped TV and native packaging, remain
+separate verification gates.
 
 Once rescan is implemented, interrupt it after discovering a new file and
 verify that the last complete inventory still loads after restart. A successful

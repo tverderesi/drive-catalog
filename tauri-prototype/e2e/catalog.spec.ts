@@ -339,7 +339,7 @@ test('an episode-only drive can be browsed from the offline inventory', async ({
       },
     } })
   })
-  await page.goto('/')
+  await page.goto('/fixture-catalog')
   const drives = page.getByRole('navigation', { name: 'Drives', exact: true })
   const offline = drives.getByRole('button', { name: 'EPISODES_ONLY', exact: true })
   await offline.focus()
@@ -510,7 +510,7 @@ test('the organized desktop boundary rejects a malformed file response and retri
       },
     } })
   })
-  await page.goto('/')
+  await page.goto('/fixture-catalog')
   await page.getByRole('button', { name: 'View options' }).click()
   await page.getByRole('menuitemradio', { name: 'Organized view', exact: true }).click()
   await expect(page.getByRole('alert')).toContainText('Could not read the sample file inventory.')
@@ -579,7 +579,7 @@ test('Duplicate Review rejects an invalid desktop fixture and retries without a 
       },
     } })
   })
-  await page.goto('/')
+  await page.goto('/fixture-catalog')
   await page.getByRole('button', { name: 'View options' }).click()
   await page.getByRole('menuitemradio', { name: 'Duplicate Review', exact: true }).click()
   await expect(page.getByRole('alert')).toContainText('Could not read the sample duplicate inventory.')
