@@ -27,9 +27,32 @@ The current SQLite match inherits the existing ASCII case folding.
   offline search, and unchanged fictional media, SQLite and legacy bytes.
 - Chromium with a mocked Tauri IPC boundary tests the actual entry route,
   cancelled pick, scan completion, duplicate error, reload and search.
-- Actual window proof still requires a Mac or Windows (or supported Linux)
-  WebView and the real file picker: select a disposable folder with samples,
-  close the app, move that folder away, relaunch, and search for the saved
-  records. Do this only with fixture media and an isolated app profile. Then
-  confirm its files and unrelated catalogs were unchanged. The mock is not
-  proof of a native window or bundled app.
+- The native window rehearsal below is opt-in. Its automated Python tests
+  verify the harness guards, not the actual window or file picker.
+
+### Native window rehearsal (Linux)
+
+On a supported Linux desktop with Tauri prerequisites, use a normal build
+from `tauri-prototype/`. Do not use the parity-capture binary:
+
+    pnpm tauri build --debug --no-bundle
+    python3 scripts/rehearse-fresh-window.py src-tauri/target/debug/drive-catalog-prototype
+
+Run from an interactive terminal. The harness launches the same executable
+three times under one new, temporary Linux home and XDG profile. It never
+accepts a catalog or media path, and it creates both files itself. Choose only
+the printed **Fictional Drive** folder in the OS picker; this is profile
+isolation, not a filesystem sandbox. Quit normally at the end of each phase:
+
+1. See the empty start. Open **Add Drive…**, cancel the picker, and confirm
+   the empty catalog persists. The harness checks that no database was created.
+2. Choose the fixture. Confirm the two saved rows. The harness verifies the
+   complete source and inventory in the new SQLite database, then moves the
+   fixture so it is absent from the selected location.
+3. Relaunch. Search for **Paper Moon** and **North Star** separately and verify
+   each result still shows **Fictional Drive**. The harness checks that both
+   the database and media bytes are unchanged.
+
+A successful run combines the operator’s observations with independent file
+checks. Record the exact commit, OS, and result. This is not Mac or Windows
+proof, a screenshot comparison, or a bundled-app test.
