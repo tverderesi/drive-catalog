@@ -63,33 +63,39 @@ def check_catalog(database, media):
     return database.read_bytes()
 
 
-def rehearse(binary, root, inherited):
+def rehearse(binary, root, inherited, observe=None):
     env, database = make_profile(root, inherited)
-    media = root / "Fictional Drive"
+    # The native chooser can select this exact folder from its isolated Home.
+    # Never confirm a partially typed path or select a parent directory.
+    media = Path(env["HOME"]) / "Fictional Drive"
     media.mkdir()
     for name, data in MEDIA.items():
         (media / name).write_bytes(data)
 
-    def launch(instructions):
+    def launch(stage, instructions, prompt):
         print("\n" + instructions, flush=True)
-        subprocess.run([str(binary)], cwd=root / "home", env=env, check=True, timeout=600)
+        if observe is not None:
+            observe(stage, binary, root, env, media)
+        else:
+            subprocess.run([str(binary)], cwd=root / "home", env=env, check=True, timeout=600)
+            confirm(prompt)
 
-    launch("Check the empty start. Press Add Drive…, dismiss the native folder picker, "
-           "check the empty state remains, then quit normally.")
-    confirm("Did the native picker open and cancel back to the empty catalog?")
+    launch("cancel", "Check the empty start. Press Add Drive…, dismiss the native folder picker, "
+           "check the empty state remains, then quit normally.",
+           "Did the native picker open and cancel back to the empty catalog?")
     require(not os.path.lexists(database), "Opening or cancelling created a catalog.")
 
-    launch(f"Choose only this fixture in Add Drive…: {media}\n"
-           "Check the Saved 2 files message and browse both titles, then quit normally.")
-    confirm("Were both rows visible after using the native picker to add the fixture?")
+    launch("add", f"Choose only this fixture in Add Drive…: {media}\n"
+           "Check the Saved 2 files message and browse both titles, then quit normally.",
+           "Were both rows visible after using the native picker to add the fixture?")
     before = check_catalog(database, media)
 
     offline = root / "Disconnected Fixture"
     media.rename(offline)
     require(not os.path.lexists(media), "The original fixture path is still present.")
-    launch("With the fixture offline, search for Paper Moon and then North Star. "
-           "Check each matching saved row and its Fictional Drive label, then quit.")
-    confirm("Did both offline searches show their saved rows?")
+    launch("offline", "With the fixture offline, search for Paper Moon and then North Star. "
+           "Check each matching saved row and its Fictional Drive label, then quit.",
+           "Did both offline searches show their saved rows?")
     require(check_catalog(database, media) == before, "Offline browsing modified the catalog.")
     require(not os.path.lexists(media), "Offline browsing recreated the selected folder.")
     require({file.name for file in offline.iterdir()} == set(MEDIA), "Fixture entries changed.")
@@ -97,7 +103,7 @@ def rehearse(binary, root, inherited):
         file = offline / name
         require(file.is_file() and not file.is_symlink() and file.read_bytes() == contents,
                 f"Fixture changed: {name}")
-    print("Operator confirmed native picker and offline browsing; fixture and catalog bytes verified.")
+    print("Native picker and offline browsing observed; fixture and catalog bytes verified.")
 
 
 def main():
