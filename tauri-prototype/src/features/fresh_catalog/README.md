@@ -40,7 +40,8 @@ from `tauri-prototype/`. Do not use the parity-capture binary:
 
 Run from an interactive terminal. The harness launches the same executable
 three times under one new, temporary Linux home and XDG profile. It never
-accepts a catalog or media path, and it creates both files itself. Choose only
+accepts a catalog or media path, and it creates both files itself in its
+isolated Home. Choose only
 the printed **Fictional Drive** folder in the OS picker; this is profile
 isolation, not a filesystem sandbox. Quit normally at the end of each phase:
 
@@ -56,3 +57,27 @@ isolation, not a filesystem sandbox. Quit normally at the end of each phase:
 A successful run combines the operator’s observations with independent file
 checks. Record the exact commit, OS, and result. This is not Mac or Windows
 proof, a screenshot comparison, or a bundled-app test.
+
+### Automated native Linux verification
+
+The separate `Tauri native fresh-window rehearsal` workflow uses a disposable
+GitHub-hosted X11 desktop, not the parity-capture build or a real user profile.
+It drives visible controls with X11 input and checks OCR text below the saved
+table header, rather than accepting search-field text as evidence. For control
+location, a second contrast-normalized rendering of the same screenshot
+can recover a uniquely visible label missed by raw OCR; ambiguous matches
+remain a failure. The actual failed CI capture is retained as an OCR regression
+fixture. The GTK chooser is navigated through its visible isolated Home, then
+enters the exact, unique fixture folder after its row bounds stabilize and
+requires the folder breadcrumb above the file-list header before Open. The
+complete spatial relationship must be legible in one OCR pass, using a separate
+contrast copy if the raw frame misses the faint header. A typed
+path or a visible but unselected folder row is not selection evidence. Saved
+rows require the actual Drive column label aligned with each expected row,
+not a matching path prefix. Both raw and contrast OCR of the same unchanged
+frame are checked for forbidden titles; one full pass must prove all positives.
+Cancellation still uses raw screenshot OCR. The shared
+harness checks the same SQLite and media bytes and refuses a catalog produced
+by cancellation. Original screenshots and logs are available in the workflow
+artifact. A passing run is Linux native behavior evidence only; it does not
+satisfy the separate exact-pixel gate or demonstrate macOS/Windows behavior.

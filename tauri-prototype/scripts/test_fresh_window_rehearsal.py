@@ -13,7 +13,7 @@ MEDIA = HARNESS["MEDIA"]
 def fake_window_database(env, root):
     database = Path(env["XDG_DATA_HOME"]) / HARNESS["IDENTIFIER"] / "fresh-catalog.sqlite3"
     database.parent.mkdir()
-    media = root / "Fictional Drive"
+    media = Path(env["HOME"]) / "Fictional Drive"
     with sqlite3.connect(database) as conn:
         conn.executescript("""
             PRAGMA application_id = 0x44434154;
@@ -53,9 +53,10 @@ class RehearsalTests(unittest.TestCase):
                 if len(launches) == 1 and change == "cancel-write":
                     fake_window_database(env, root)
                 if len(launches) == 2:
+                    self.assertTrue((Path(env["HOME"]) / "Fictional Drive").is_dir())
                     database = fake_window_database(env, root)
                 if len(launches) == 3:
-                    self.assertFalse((root / "Fictional Drive").exists())
+                    self.assertFalse((root / "home" / "Fictional Drive").exists())
                     self.assertTrue((root / "Disconnected Fixture").is_dir())
                     if change == "browse-write":
                         with sqlite3.connect(database) as conn:
