@@ -96,7 +96,34 @@ def verify(binary: Path) -> None:
         assert (base / "offline-movies" / movie.name).read_bytes() == b"fictional movie bytes"
         assert (base / "offline-tv" / episode.name).read_bytes() == b"fictional episode bytes"
         assert not any(db.with_name(db.name + suffix).exists() for suffix in ("-wal", "-shm", "-journal"))
-        print("Fresh catalog: separate processes found saved movie and episode-only drive after roots went offline; source and search bytes unchanged (including parent aliases on Unix).")
+        # A rescan is scoped to an existing source ID. An unavailable root
+        # must not look like a successful empty scan.
+        rescan = "--rescan-fresh-catalog"
+        run(rescan, db, first["sourceId"], failed="source_unavailable")
+        run(rescan, db, 999999, failed="source_not_found")
+        assert db.read_bytes() == saved
+        assert run(search, db, "", 0, 5)["rows"] == movie_rows["rows"] + by_drive["rows"]
+        (base / "offline-movies").rename(movie_root)
+        movie.rename(movie_root / "New.Moon.mp4")
+        refreshed = run(rescan, scan_db, first["sourceId"])
+        assert refreshed == {"sourceId": first["sourceId"], "files": 1}
+        assert run(search, db, "paper moon", 0, 5)["rows"] == []
+        new_rows = run(search, db, "new moon", 0, 5)["rows"]
+        assert len(new_rows) == 1 and new_rows[0]["sourceId"] == first["sourceId"]
+        assert run(search, db, "episode-only", 0, 5) == by_drive
+        assert (movie_root / "New.Moon.mp4").read_bytes() == b"fictional movie bytes"
+        # Only the fixture is moved, never by the catalog process.
+        (movie_root / "New.Moon.mp4").rename(base / "preserved-movie.mp4")
+        assert run(rescan, db, first["sourceId"]) == {"sourceId": first["sourceId"], "files": 0}
+        with sqlite3.connect(db) as conn:
+            assert conn.execute("SELECT id,label FROM source ORDER BY id").fetchall() == [
+                (first["sourceId"], "Movie-only"), (second["sourceId"], "Episode-only")]
+        movie_root.rename(base / "offline-empty")
+        assert run(search, db, "", 0, 5) == by_drive
+        assert (base / "preserved-movie.mp4").read_bytes() == b"fictional movie bytes"
+        assert (base / "offline-tv" / episode.name).read_bytes() == b"fictional episode bytes"
+        assert not any(db.with_name(db.name + suffix).exists() for suffix in ("-wal", "-shm", "-journal"))
+        print("Fresh catalog: separate processes verified offline inventory, unavailable-root refusal, stable-ID rescan and successful empty rescan; media bytes unchanged.")
 
 
 if __name__ == "__main__":

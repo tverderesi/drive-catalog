@@ -1,11 +1,13 @@
 //! Fresh catalog workflow. The Tk backup adapter is not involved.
 pub mod desktop;
 mod media;
+mod rescan;
 mod sqlite;
 
 use std::path::Path;
 
 pub use self::sqlite::search;
+pub use self::rescan::rescan_source;
 
 pub fn add_source(db: &Path, folder: &Path, label: &str) -> Result<serde_json::Value, FreshError> {
     let label = checked_label(label)?;
@@ -36,6 +38,10 @@ pub enum FreshError {
     StoreUnavailable,
     WrongCatalog,
     SourceExists,
+    SourceNotFound,
+    SourceUnavailable,
+    SourceChanged,
+    ScanCancelled,
 }
 
 impl FreshError {
@@ -47,6 +53,10 @@ impl FreshError {
             Self::StoreUnavailable => "store_unavailable",
             Self::WrongCatalog => "wrong_catalog",
             Self::SourceExists => "source_exists",
+            Self::SourceNotFound => "source_not_found",
+            Self::SourceUnavailable => "source_unavailable",
+            Self::SourceChanged => "source_changed",
+            Self::ScanCancelled => "scan_cancelled",
         }
     }
 }

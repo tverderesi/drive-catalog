@@ -41,13 +41,17 @@ show found through a drive that holds only an episode. Verify actual media
 bytes stayed unchanged and Tauri never opened a Tk database. The fresh-store
 CLI rehearsal covers separate processes and offline queries. The normal
 desktop now exposes Add Drive and a flat searchable browse view; browser IPC
-and native storage tests cover the layers independently. The actual native
-picker and window relaunch, plus grouped TV and native packaging, remain
-separate verification gates.
+and native storage tests cover the layers independently. The isolated Linux
+native window/picker/relaunch was verified in PR #68 (branch runs 52173588250
+and 52173588279 on 338295ef; Mac/Windows GUI proof remains open). Grouped TV and native packaging are separate gates.
 
-Once rescan is implemented, interrupt it after discovering a new file and
-verify that the last complete inventory still loads after restart. A successful
-empty scan must not look like an unavailable drive. Rehearse returning to the
+The fresh-store rescan use case and developer CLI stage and replace one saved
+source by ID, refuse unavailable/redirected roots, distinguish successful empty
+scans, and roll back if cancellation is observed before commit. The desktop
+rescan/progress/cancellation controls are still pending. Before declaring this
+feature complete, interrupt a native desktop rescan after discovering a new
+file and verify the last complete inventory on restart; compare empty and
+unavailable outcomes. Rehearse returning to the
 released Tk app without changing either application's storage or the media.
 
 Performance is a separate gate: after matched visuals, compare launch, resident
