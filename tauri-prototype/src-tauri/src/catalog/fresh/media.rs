@@ -31,14 +31,27 @@ fn classify(stem: &str) -> (String, &'static str) {
 }
 
 pub(super) fn scan(root: &Path) -> Result<Vec<ScannedVideo>, FreshError> {
+    scan_with_cancel(root, &mut |_| false)
+}
+
+pub(super) fn scan_with_cancel(
+    root: &Path, cancelled: &mut impl FnMut(usize) -> bool,
+) -> Result<Vec<ScannedVideo>, FreshError> {
     fn visit(
         root: &Path, at: &Path, depth: usize, seen: &mut usize, videos: &mut Vec<ScannedVideo>,
+        cancelled: &mut impl FnMut(usize) -> bool,
     ) -> Result<(), FreshError> {
+        if cancelled(videos.len()) {
+            return Err(FreshError::ScanCancelled);
+        }
         if depth > MAX_DEPTH {
             return Err(FreshError::ScanLimit);
         }
         let entries = fs::read_dir(at).map_err(|_| FreshError::ScanFailed)?;
         for entry in entries {
+            if cancelled(videos.len()) {
+                return Err(FreshError::ScanCancelled);
+            }
             let entry = entry.map_err(|_| FreshError::ScanFailed)?;
             *seen += 1;
             if *seen > MAX_ENTRIES {
@@ -57,7 +70,7 @@ pub(super) fn scan(root: &Path) -> Result<Vec<ScannedVideo>, FreshError> {
                 }
             }
             if ty.is_dir() {
-                visit(root, &path, depth + 1, seen, videos)?;
+                visit(root, &path, depth + 1, seen, videos, cancelled)?;
             } else if ty.is_file() && is_video(&path) {
                 let relative = path.strip_prefix(root).map_err(|_| FreshError::ScanFailed)?;
                 let path_parts = relative.components()
@@ -79,7 +92,10 @@ pub(super) fn scan(root: &Path) -> Result<Vec<ScannedVideo>, FreshError> {
     }
 
     let mut videos = Vec::new();
-    visit(root, root, 0, &mut 0, &mut videos)?;
+    visit(root, root, 0, &mut 0, &mut videos, cancelled)?;
+    if cancelled(videos.len()) {
+        return Err(FreshError::ScanCancelled);
+    }
     Ok(videos)
 }
 

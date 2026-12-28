@@ -43,6 +43,12 @@ jobs:
         run: |
           pnpm install --frozen-lockfile --ignore-scripts
           pnpm tauri build --debug --no-bundle
+      - name: Verify native fresh inventory rescan and cancellation
+        env:
+          CARGO_PROFILE_DEV_DEBUG: '0'
+        run: |
+          cargo test --manifest-path src-tauri/Cargo.toml catalog::fresh
+          python3 scripts/check-fresh-catalog.py src-tauri/target/debug/drive-catalog-prototype
       - name: Drive actual native picker and offline window
         env:
           GDK_BACKEND: x11

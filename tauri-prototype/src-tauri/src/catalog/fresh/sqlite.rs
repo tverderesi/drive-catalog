@@ -1,6 +1,6 @@
 use std::{fs, path::{Path, PathBuf}};
 
-use rusqlite::{params, Connection, OpenFlags};
+use rusqlite::{params, Connection, OpenFlags, OptionalExtension};
 use serde_json::{json, Value};
 
 use super::{FreshError, ScannedVideo};
@@ -36,11 +36,11 @@ pub(super) fn catalog_path(path: &Path) -> Result<PathBuf, FreshError> {
     Ok(parent.join(filename))
 }
 
-fn open(path: &Path, write: bool) -> Result<(Connection, bool), FreshError> {
+fn open(path: &Path, write: bool, create: bool) -> Result<(Connection, bool), FreshError> {
     let created = match fs::symlink_metadata(path) {
         Ok(metadata) if metadata.is_file() => false,
         Ok(_) => return Err(FreshError::WrongCatalog),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound && write => {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound && write && create => {
             let mut options = fs::OpenOptions::new();
             options.write(true).create_new(true);
             #[cfg(unix)]
@@ -70,7 +70,7 @@ fn open(path: &Path, write: bool) -> Result<(Connection, bool), FreshError> {
 }
 
 pub(super) fn insert(path: &Path, root: &str, label: &str, videos: &[ScannedVideo]) -> Result<i64, FreshError> {
-    let (mut conn, created) = open(path, true)?;
+    let (mut conn, created) = open(path, true, true)?;
     let tx = storage(conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate))?;
     if created {
         storage(tx.execute_batch(SCHEMA))?;
@@ -106,7 +106,7 @@ pub(super) fn validate_search(query: &str, limit: u32) -> Result<(), FreshError>
 
 pub fn search(db: &Path, query: &str, offset: u32, limit: u32) -> Result<Value, FreshError> {
     validate_search(query, limit)?;
-    let (conn, _) = open(&catalog_path(db)?, false)?;
+    let (conn, _) = open(&catalog_path(db)?, false, false)?;
     storage(conn.pragma_update(None, "query_only", true))?;
     let mut statement = storage(conn.prepare(
         "SELECT source.id, source.label, video.relative_path, video.title, video.kind, video.size
@@ -129,4 +129,69 @@ pub fn search(db: &Path, query: &str, offset: u32, limit: u32) -> Result<Value, 
     let has_more = rows.len() > limit as usize;
     rows.truncate(limit as usize);
     Ok(json!({"rows": rows, "hasMore": has_more}))
+}
+
+
+/// A compare-and-swap snapshot: path, label, and prior rows. Read in one
+/// transaction, then compare in the write transaction after enumeration.
+#[derive(Debug, PartialEq, Eq)]
+pub(super) struct SourceSnapshot {
+    pub(super) root: String,
+    label: String,
+    rows: Vec<(String, String, String, i64)>,
+}
+
+fn snapshot(conn: &Connection, id: i64) -> Result<SourceSnapshot, FreshError> {
+    let (root, label) = storage(conn.query_row(
+        "SELECT root, label FROM source WHERE id = ?1", [id],
+        |row| Ok((row.get(0)?, row.get(1)?)),
+    ).optional())?.ok_or(FreshError::SourceNotFound)?;
+    let mut stmt = storage(conn.prepare(
+        "SELECT relative_path, title, kind, size FROM video
+         WHERE source_id = ?1 ORDER BY relative_path",
+    ))?;
+    let rows = storage(stmt.query_map([id], |row| {
+        Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?))
+    }))?;
+    Ok(SourceSnapshot { root, label, rows: storage(rows.collect())? })
+}
+
+pub(super) fn read_source(path: &Path, id: i64) -> Result<SourceSnapshot, FreshError> {
+    let (mut conn, _) = open(path, false, false)?;
+    let tx = storage(conn.transaction())?;
+    let saved = snapshot(&tx, id)?;
+    storage(tx.commit())?;
+    Ok(saved)
+}
+
+pub(super) fn replace_source(
+    path: &Path, id: i64, expected: &SourceSnapshot, videos: &[ScannedVideo],
+    cancelled: &mut impl FnMut(usize) -> bool,
+) -> Result<(), FreshError> {
+    // A disappearing database is an error, never a reason to create one.
+    let (mut conn, _) = open(path, true, false)?;
+    let tx = storage(conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate))?;
+    if &snapshot(&tx, id)? != expected {
+        return Err(FreshError::SourceChanged);
+    }
+    if cancelled(videos.len()) {
+        return Err(FreshError::ScanCancelled);
+    }
+    storage(tx.execute("DELETE FROM video WHERE source_id = ?1", [id]))?;
+    {
+        let mut statement = storage(tx.prepare(
+            "INSERT INTO video(source_id, relative_path, title, kind, size) VALUES (?1, ?2, ?3, ?4, ?5)",
+        ))?;
+        for row in videos {
+            if cancelled(videos.len()) {
+                return Err(FreshError::ScanCancelled);
+            }
+            storage(statement.execute(params![id, row.relative_path, row.title, row.kind, row.size]))?;
+        }
+    }
+    // Last cancellation checkpoint. Once commit begins, success is final.
+    if cancelled(videos.len()) {
+        return Err(FreshError::ScanCancelled);
+    }
+    storage(tx.commit())
 }

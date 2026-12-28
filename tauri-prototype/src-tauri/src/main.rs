@@ -21,6 +21,13 @@ fn main() {
             }
             return;
         }
+        Some("--rescan-fresh-catalog") => {
+            if let Err(code) = delivery::fresh_catalog_cli::run_rescan(args) {
+                eprintln!("Fresh catalog request failed: {code}");
+                std::process::exit(2);
+            }
+            return;
+        }
         Some("--inspect-tk-duplicate-backup") => {
             if delivery::backup_cli::inspect_duplicates(args).is_err() {
                 eprintln!("Could not inspect the backup. Use --inspect-tk-duplicate-backup PATH GROUP_OFFSET GROUP_LIMIT TITLE DRIVE CATEGORY.");
