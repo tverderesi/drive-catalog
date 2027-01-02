@@ -115,6 +115,8 @@ uses only GitHub Actions' built-in token and does not bypass a ruleset.
 
 ## Architecture
 
+See the [PStack verification contracts](docs/pstack.md) for reproducible catalog, file-operation, MCP and platform evidence.
+
 A layered modular monolith separates the interface, application workflows, domain rules and platform integrations:
 
 ```text
